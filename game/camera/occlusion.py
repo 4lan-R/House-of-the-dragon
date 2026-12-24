@@ -1,0 +1,38 @@
+def entry(bounds, origin, direction, length: float) -> float | None:
+    """Sweep a small camera probe against an axis-aligned box."""
+    near, far = 0, length
+    for (low, high), start, delta in zip(bounds, origin, direction):
+        low -= 0.16
+        high += 0.16
+        if abs(delta) < 1e-6:
+            if not low <= start <= high:
+                return None
+            continue
+        a, b = (low - start) / delta, (high - start) / delta
+        near, far = max(near, min(a, b)), min(far, max(a, b))
+        if near > far:
+            return None
+    return near
+
+
+def camera_limit(obstacles, focus, offset, length: float, dt: float) -> float:
+    """Shorten the camera arm. Fade only geometry inside the minimum framing distance."""
+    origin, direction = tuple(focus), tuple(offset)
+    limit = length
+    for item, bounds in obstacles:
+        target = 1.0
+        if entry(bounds, origin, direction, length) is not None:
+            hits = (entry(box, origin, direction, length) for box in item.boxes)
+            hit = min((d for d in hits if d is not None), default=None)
+            if hit is not None:
+                if hit < 2.6:
+                    target = 0.23
+                else:
+                    limit = min(limit, hit)
+        if item.opacity != target:
+            step = dt * (7 if target < item.opacity else 4)
+            item.opacity += max(-step, min(step, target - item.opacity))
+            if abs(item.opacity - target) < 0.001:
+                item.opacity = target
+            item.alpha = item.opacity
+    return limit

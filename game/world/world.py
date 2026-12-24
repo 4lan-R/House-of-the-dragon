@@ -1,0 +1,64 @@
+"""Batch terrain and give each camera obstacle its own mesh."""
+
+from random import Random
+
+from ursina import Entity, Mesh
+
+from game.world.geometry import build_landscape
+from game.world.layout import TERRAIN_SEED
+from game.world.structures import build_structures
+from game.world.vegetation import plant_trees
+
+
+def build() -> tuple[Entity, list]:
+    rng = Random(TERRAIN_SEED)
+    vertices, triangles, colors = [], [], []
+    faces = [
+        (0, 1, 2, 3),
+        (4, 7, 6, 5),
+        (0, 4, 5, 1),
+        (3, 2, 6, 7),
+        (0, 3, 7, 4),
+        (1, 5, 6, 2),
+    ]
+
+    boxes = None
+
+    def block(x, y, z, w, h, d, tint):
+        if boxes is not None:
+            boxes.append(((x - w / 2, x + w / 2), (y, y + h), (z - d / 2, z + d / 2)))
+        rgb = tuple(v / 255 for v in bytes.fromhex(tint))
+        corners = [
+            (x + i * w / 2, y + j * h, z + k * d / 2)
+            for j in (0, 1)
+            for i, k in ((-1, -1), (1, -1), (1, 1), (-1, 1))
+        ]
+        for face, light in zip(faces, (0.53, 1, 0.83, 0.71, 0.64, 0.91)):
+            n = len(vertices)
+            vertices.extend(corners[i] for i in face)
+            colors.extend([tuple(c * light for c in rgb) + (1,)] * 4)
+            triangles.extend([(n, n + 1, n + 2), (n, n + 2, n + 3)])
+
+    build_landscape(block, rng)
+    world = Entity(
+        model=Mesh(vertices=vertices, triangles=triangles, colors=colors),
+        double_sided=True,
+    )
+    obstacles = []
+    boxes = []
+    vertices, triangles, colors = [], [], []
+
+    def finish(kind):
+        nonlocal vertices, triangles, colors, boxes
+        bounds = tuple((min(axis), max(axis)) for axis in zip(*vertices))
+        mesh = Mesh(vertices=vertices, triangles=triangles, colors=colors)
+        item = Entity(parent=world, model=mesh, name=kind, double_sided=True)
+        item.boxes = boxes
+        boxes = []
+        item.opacity = 1.0
+        obstacles.append((item, bounds))
+        vertices, triangles, colors = [], [], []
+
+    build_structures(block, finish, rng)
+    plant_trees(block, finish)
+    return world, obstacles
