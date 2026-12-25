@@ -2,8 +2,6 @@
 
 Explore Ember Isle, a hand-built voxel valley in Ursina. Find five embers along the forest trail, at the bridge, in the castle courtyard and beside the dragon eggs.
 
-![Opening view](preview.png)
-
 ## Run in Windows PowerShell
 
 From the repository root, use Python 3.11. The first two commands set up a fresh checkout.
@@ -18,7 +16,7 @@ Move with WASD, hold Shift to run and press Space to jump. Move the mouse to loo
 
 Hold a movement key and press Space to jump onto each higher ledge. You can walk down freely.
 
-Sprinting spends stamina. Walk or rest to recover it. After exhaustion, sprinting resumes at 25 stamina. Hard landings reduce health. Press R to restart with full health and stamina.
+Sprinting spends stamina. Sword swings cost 12 stamina, bow shots cost 10 and successful blocks cost 15. Holding the shield alone is free. Walk or rest to recover it. After exhaustion, sprinting resumes at 25 stamina. Hard landings reduce health. Press R to restart with full health and stamina.
 
 Press **1** for the sword or **2** for the bow. Aim with the mouse and press **X** to swing or shoot. The sword strikes in front of the camera's heading. You start with 10 arrows. The HUD shows the remaining count. Press R to restart the game with a full quiver. Practice on the red diamond targets near the trail. Each hit increments the counter and the target returns after two seconds.
 
@@ -32,19 +30,13 @@ Cross the bridge and climb the terraces toward the crimson dragon flag. Five arc
 
 Practice sword swings on four wooden dummies to the left or shoot the two targets in the marked lanes to the right. Both drills add to your hit counter. Press **E** inside the training ground to refill your quiver or **F** to practice blocking.
 
-Reach the bridge or attack a guard to start the five waves. Defeat the active group to start a two-second countdown. Guards with gray health bars wait in formation and cannot take damage until their wave starts.
+Hit a soldier to start a wave. The soldier you hit joins the active group. The four waves have one, two, three and four soldiers. After clearing a wave, wait two seconds and hit another soldier to continue. Gray health bars mark waiting opponents.
 
-| Wave | Opponents |
-| --- | --- |
-| 1 | One swordsman |
-| 2 | One swordsman and one archer |
-| 3 | One swordsman and two archers |
-| 4 | Two swordsmen and two archers |
-| 5 | The main trainer alone |
+Hit the trainer at any time to spar. Soldiers stand down during the lesson. Land four hits or let the trainer pull a finishing blow to end the lesson with both fighters standing. Hit a soldier to resume any remaining waves.
 
 Archers backpedal while shooting when you get within five blocks. They stop at seven blocks or when there is no safe way back.
 
-Hold **Z** with the sword equipped to guard the front 120 degrees. A successful block produces gold sparks. Unblocked hits produce red pixel splashes. Arrows cost 8 health, sword strikes 10 and trainer strikes 15. Your sword and arrows deal 25 damage per hit. Guards have 50 health and the trainer has 100. Press R to restart the encounter and restore both sides.
+Hold **Z** with the sword equipped to guard the front 120 degrees. A successful block produces gold sparks. Unblocked soldier hits produce red pixel splashes. Arrows cost 8 health, soldier sword strikes 10 and trainer strikes 25. Your sword and arrows deal 25 damage per hit. Guards have 50 health and the trainer has 300. Press R to restart the encounter and restore both sides.
 
 ## Development
 
@@ -58,7 +50,15 @@ Run `main.py --stats` with the project interpreter to show the frame rate.
 | `game/camera/` | Mouse look, zoom, obstacle detection and fading |
 | `game/world/` | Layout loading, terrain, vegetation, structures and mesh assembly |
 | `game/systems/collision.py` | Walking boundaries, ledges and solid objects |
-| `game/ui/` | Controls and score display |
+| `game/systems/combat.py` | Coordinates encounter updates and resets |
+| `game/systems/waves.py` | Soldier selection, pauses and sparring progression |
+| `game/systems/damage.py` | Damage, hit reactions, recoil and defeat |
+| `game/systems/enemy_ai.py` | Attack decisions, pursuit and archer retreat |
+| `game/systems/projectiles.py` | Arrow travel and collision checks for both sides |
+| `game/entities/weapons.py` | Hero attacks, guarding, ammo and practice targets |
+| `game/entities/character/weapon_motion.py` | Hero weapon poses and sword trails |
+| `game/ui/` | Controls, health bars, score and subtitles |
+| `data/dialogue/training.json` | Speaker names and lines for each training scene |
 | `data/worlds/ember_isle.json` | Spawn, collectibles, castle layout, limits and random seeds |
 | `prototype.py` | Original standalone Pygame version |
 
@@ -70,6 +70,11 @@ Terrain shapes and paths are procedural. When moving landmarks, check their
 paths and elevations in the world modules.
 
 NPC health bars show remaining health in red and recent damage in gold. An unblocked attack pushes the target back. Striking a soldier interrupts their swing. After taking damage the hero has 0.23 seconds of protection from follow-up hits.
+
+Edit `game/core/settings.py` to tune health, stamina, damage, attack delays,
+ranges and movement speeds. Edit the speaker and line pairs in
+`data/dialogue/training.json` to change subtitles. Keep the scene keys in sync
+with the lesson outcomes in `damage.py` and the opening scene in `hud.py`.
 
 ### Humanoid characters
 
@@ -95,7 +100,7 @@ does not add movement controls, combat AI or a collision box.
 ### Checks
 
 The unit tests run without a graphics window. The smoke test needs a graphics
-driver, refreshes `preview.png` offscreen and completes the five-ember route.
+driver and checks combat and the five-ember route offscreen.
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests

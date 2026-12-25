@@ -1,0 +1,153 @@
+"""Combat damage, recoil, defeat and impact effects."""
+
+from math import ceil, cos, hypot, sin, tau
+
+from ursina import Entity, Vec3, color, destroy
+
+from game.core import settings as cfg
+from game.entities.character.animations import sword_pose
+from game.entities.character.defeat import Defeat
+from game.systems.collision import update_hitbox
+
+
+class Damage:
+    def __init__(self, player, weapons, encounter):
+        self.player = player
+        self.weapons = weapons
+        self.encounter = encounter
+        self.pixels = []
+        self.falls = {}
+        self.recoil = {}
+        self.grace = 0
+
+    def reset(self):
+        for fall in self.falls.values():
+            fall.restore()
+        self.falls.clear()
+        for bit in self.pixels:
+            destroy(bit)
+        self.pixels.clear()
+        self.recoil.clear()
+        self.grace = 0
+
+    def tick(self, dt):
+        self.grace = max(0, self.grace - dt)
+        self.move_recoil(dt)
+
+    def splash(self, point, blocked=False):
+        for i in range(10):
+            angle = i * tau / 10
+            tint = "#ffda6e" if blocked else ("#b41131", "#ff3040", "#810d25")[i % 3]
+            bit = Entity(
+                model="cube", position=point, color=color.hex(tint), scale=0.095
+            )
+            bit.velocity = Vec3(cos(angle) * 2.6, 1.6 + i % 4, sin(angle) * 2.6)
+            bit.life = 0.34 + i % 3 * 0.055
+            self.pixels.append(bit)
+
+    def effects(self, dt):
+        for body, fall in list(self.falls.items()):
+            fall.advance(dt)
+            if body is self.player.body:
+                continue
+            if fall.elapsed > 1.65:
+                alpha = max(0, 1 - (fall.elapsed - 1.65) / 0.45)
+                for part in fall.parts:
+                    part.alpha = alpha
+                if not alpha:
+                    body.enabled = False
+                    fall.restore()
+                    del self.falls[body]
+        for bit in self.pixels.copy():
+            bit.life -= dt
+            if bit.life <= 0:
+                self.pixels.remove(bit)
+                destroy(bit)
+                continue
+            bit.velocity.y -= 19 * dt
+            bit.position += bit.velocity * dt
+            bit.scale = min(0.095, bit.life * 0.45)
+
+    def push(self, body, direction, distance):
+        horizontal = Vec3(direction.x, 0, direction.z)
+        if horizontal.length() > 0:
+            self.recoil[body] = (horizontal.normalized() * distance, cfg.RECOIL_TIME)
+
+    def move_recoil(self, dt):
+        # Integrate a decelerating shove, sliding along obstructed axes.
+        world = self.player.collisions
+        hero = self.player.body
+        for body, (offset, remaining) in list(self.recoil.items()):
+            after = max(0, remaining - dt)
+            delta = offset * ((remaining**2 - after**2) / cfg.RECOIL_TIME**2)
+            steps = max(1, ceil(delta.length() / 0.08))
+            for _ in range(steps):
+                for axis in ("x", "z"):
+                    point = Vec3(body.position)
+                    setattr(
+                        point, axis, getattr(point, axis) + getattr(delta, axis) / steps
+                    )
+                    if not world.walkable(point.x, point.z, point.y, ignore=body):
+                        continue
+                    if body is not hero:
+                        if hypot(point.x - hero.x, point.z - hero.z) < 0.98:
+                            continue
+                        floor, _ = world.clearance(point.x, point.z, point.y)
+                        if body.y - floor > 1:
+                            continue
+                        point.y = floor
+                    body.position = point
+            if body is not hero:
+                update_hitbox(body)
+            if after:
+                self.recoil[body] = (offset, after)
+            else:
+                del self.recoil[body]
+
+    def damage_enemy(self, npc, amount, melee=False):
+        if not self.encounter.engage(npc):
+            return False
+        sparring = npc is self.encounter.trainer
+        npc.hp = max(1 if sparring else 0, npc.hp - amount)
+        self.splash(npc.position + Vec3(0, 1.1, 0), blocked=sparring)
+        if sparring:
+            self.encounter.tags += 1
+            if self.encounter.tags >= cfg.SPARRING_HITS:
+                self.encounter.finish_lesson("four_hits")
+            return True
+        if not npc.hp:
+            self.falls[npc] = Defeat(npc, npc, self.player.collisions)
+            self.recoil.pop(npc, None)
+            return True
+        self.push(
+            npc,
+            npc.position - self.player.body.position,
+            cfg.MELEE_PUSH if melee else cfg.RANGED_PUSH,
+        )
+        npc.attack_time = 0
+        npc.delay = max(npc.delay, cfg.STAGGER_TIME)
+        if npc.sword:
+            sword_pose(npc, npc.sword, 0)
+        return True
+
+    def hit_hero(self, source, damage, *, sparring=False, ranged=False):
+        hero = self.player.body
+        incoming = Vec3(source.x, 0, source.z).normalized()
+        blocked = self.weapons.try_block(incoming)
+        if not blocked:
+            if self.grace > 0:
+                return
+            if sparring and damage >= self.player.health:
+                self.encounter.finish_lesson("pulled_blow")
+            else:
+                self.player.health = max(0, self.player.health - damage)
+                self.grace = cfg.HIT_GRACE
+                if not sparring:
+                    self.push(
+                        hero,
+                        -incoming,
+                        cfg.HERO_ARROW_PUSH if ranged else cfg.HERO_MELEE_PUSH,
+                    )
+        self.splash(
+            hero.position + Vec3(0, 1, 0) + incoming * 0.44, blocked or sparring
+        )

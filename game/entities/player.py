@@ -4,7 +4,6 @@ from game.core import settings
 from game.core.input import Controls
 from game.core.settings import GRAVITY, JUMP_SPEED, RUN_SPEED, WALK_SPEED
 from game.entities.character import HERO, Character
-from game.entities.character.animations import stride
 from game.systems.collision import CollisionWorld
 from game.world.layout import SPAWN
 
@@ -19,11 +18,19 @@ class Player:
         self.body.position = SPAWN
         self.body.rotation_y = 0
         self.speed_y = 0
-        self.elapsed = 0
         self.health = settings.MAX_HEALTH
         self.stamina = float(settings.MAX_STAMINA)
         self.exhausted = False
-        stride(self.body, False, 0)
+        self.recovery_delay = 0.0
+
+    def spend_stamina(self, cost: float) -> bool:
+        if self.stamina < cost:
+            return False
+        self.stamina -= cost
+        self.recovery_delay = settings.COMBAT_RECOVERY_DELAY
+        if self.stamina == 0:
+            self.exhausted = True
+        return True
 
     def jump(self) -> None:
         floor, _ = self.collisions.clearance(self.body.x, self.body.z, self.body.y)
@@ -31,7 +38,6 @@ class Player:
             self.speed_y = JUMP_SPEED
 
     def move(self, controls: Controls, yaw: float, dt: float) -> None:
-        self.elapsed += dt
         player = self.body
         a, b = controls.right, controls.forward
         s, c = sin(radians(yaw)), cos(radians(yaw))
@@ -49,16 +55,16 @@ class Player:
                 player.z += dz * step
             if (player.x, player.z) != (start_x, start_z):
                 moved = True
+        self.recovery_delay = max(0, self.recovery_delay - dt)
         if sprint and moved:
             self.stamina = max(0, self.stamina - settings.SPRINT_COST * dt)
             self.exhausted = self.stamina == 0
-        else:
+        elif not self.recovery_delay:
             self.stamina = min(
                 settings.MAX_STAMINA, self.stamina + settings.STAMINA_RECOVERY * dt
             )
             if self.stamina >= settings.MAX_STAMINA * 0.25:
                 self.exhausted = False
-        stride(self.body, moved, self.elapsed)
         self.speed_y -= GRAVITY * dt
         floor, ceiling = self.collisions.clearance(player.x, player.z, player.y)
         next_y = player.y + self.speed_y * dt

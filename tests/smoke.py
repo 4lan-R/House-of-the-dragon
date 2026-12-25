@@ -6,7 +6,6 @@ from game.camera.occlusion import camera_limit
 from game.core.game import Game
 from game.core.input import Controls
 from game.entities.character import Character
-from game.entities.character.animations import stride
 from tests.combat import encounter
 
 
@@ -23,7 +22,6 @@ def run(app, game: Game) -> None:
 
     for _ in range(4):
         app.step()
-    app.win.save_screenshot("preview.png")
     assert len(game.guards) == len({g.style.hair_color for g in game.guards}) == 10
     assert game.trainer.style.eye_color == player.style.eye_color
     assert game.trainer.style.outfit == player.style.outfit
@@ -39,10 +37,14 @@ def run(app, game: Game) -> None:
             assert part.model.getParent() == part
             assert part.model.getNumChildren() == 1
     guard = game.guards[0]
-    stride(guard, True, 0.1)
-    assert guard.left_leg.z > 0 and guard.right_leg.z < 0
-    assert player.left_leg.z == game.guards[1].left_leg.z == 0
-    stride(guard, False, 0)
+    motion = game.motions[1]
+    motion.previous = guard.position - guard.forward * 0.12
+    motion.update(game.combat, 1 / 30)
+    assert guard.left_leg.model.getZ() > 0 > guard.right_leg.model.getZ()
+    assert guard.left_leg.model.getY() > 0 == guard.right_leg.model.getY()
+    assert player.left_leg.model.getZ() == game.guards[1].left_leg.model.getZ() == 0
+    motion.reset()
+    assert guard.left_leg.model.getZ() == 0
     for guard in game.guards:
         assert not game.player.collisions.walkable(guard.x, guard.z, guard.y)
     assert game.player.collisions.walkable(0, 9, 2)
@@ -120,17 +122,17 @@ def run(app, game: Game) -> None:
     assert game.weapons.hits == 0
     for _ in range(5):
         update()
-    assert any(e.enabled for e in game.weapons.trail)
+    assert any(e.enabled for e in game.weapons.motion.trail)
     assert game.weapons.hits == 1
     game.input("2")
-    assert not any(e.enabled for e in game.weapons.trail)
+    assert not any(e.enabled for e in game.weapons.motion.trail)
     reset()
     player.position = (-3, 0, -11.5)
     game.input("x")
     for _ in range(20):
         update()
     assert game.weapons.hits == 1 and game.weapons.swing == 0
-    assert not any(e.enabled for e in game.weapons.trail)
+    assert not any(e.enabled for e in game.weapons.motion.trail)
     reset()
     player.position = (-3, 0, -17)
     game.view.pitch = 14

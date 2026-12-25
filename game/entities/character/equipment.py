@@ -24,13 +24,13 @@ def arm_sentry(body, *, archer=False, shield=False):
         part
         for gear in (body.sword, body.bow, body.shield)
         if gear is not None
-        for part in gear.children
+        for part in gear.visual.children
     )
 
 
 def block(parent, position, scale, tint):
     return Entity(
-        parent=parent,
+        parent=getattr(parent, "visual", parent),
         model="cube",
         position=position,
         scale=scale,
@@ -38,8 +38,14 @@ def block(parent, position, scale, tint):
     )
 
 
+def grip_node(body, **kwargs):
+    grip = Entity(parent=body, **kwargs)
+    grip.visual = Entity(parent=grip)
+    return grip
+
+
 def make_shield(body):
-    shield = Entity(parent=body)
+    shield = grip_node(body)
     # Stepped kite shield with a brass rim, red chevrons and steel boss.
     for y, width, height in (
         (0.1, 0.76, 0.65),
@@ -67,7 +73,7 @@ def make_shield(body):
 
 
 def make_sword(body):
-    grip = Entity(parent=body, position=(0.40, 0.61, 0.14))
+    grip = grip_node(body, position=(0.40, 0.61, 0.14))
     block(grip, (0, 0, 0), (0.065, 0.34, 0.07), "#71383a")
     block(grip, (0, -0.17, 0), (0.095, 0.08, 0.09), "#ffc35f")
     block(grip, (0, 0.16, 0), (0.36, 0.07, 0.10), "#e39b36")
@@ -79,7 +85,7 @@ def make_sword(body):
 
 
 def make_bow(body):
-    grip = Entity(parent=body, position=(0.44, 0.74, 0.22))
+    grip = grip_node(body, position=(0.44, 0.74, 0.22))
     block(grip, (0, 0, 0), (0.08, 0.32, 0.09), "#552a2b")
     for side in (-1, 1):
         for i in range(5):
@@ -89,5 +95,10 @@ def make_bow(body):
                 (0.076, 0.12, 0.093),
                 "#ffbf57" if i in (0, 4) else "#a55828",
             )
-    block(grip, (0, 0, -0.24), (0.014, 1.2, 0.014), "#fce9bd")
+    grip.strings = [
+        block(grip, (0, side * 0.3, -0.24), (0.014, 0.014, 0.6), "#fce9bd")
+        for side in (-1, 1)
+    ]
+    for string in grip.strings:
+        string.rotation_x = 90
     return grip

@@ -18,7 +18,4 @@ class MainTrainer(Character):
             rotation_y=180,
             scale=1.22,
         )
-        self.opacity = 1.0
         arm_sentry(self, shield=True)
-        self.hitbox = ((x - 0.59, x + 0.59), (y, y + 2.15), (z - 0.59, z + 0.59))
-        self.boxes = [self.hitbox]

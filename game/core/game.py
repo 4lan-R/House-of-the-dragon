@@ -6,6 +6,7 @@ from game.camera.third_person import ThirdPersonCamera
 from game.core.input import Controls, read_controls
 from game.core.settings import MAX_DT
 from game.entities.character.defeat import Defeat
+from game.entities.character.motion import Motion
 from game.entities.embers import Embers
 from game.entities.guards import castle_guard
 from game.entities.player import Player
@@ -34,8 +35,11 @@ class Game(Entity):
         actors = [*self.guards, self.trainer]
         self.player.collisions.actors = actors
         self.combat = Combat(self.player, self.weapons, actors)
+        self.motions = [Motion(self.player.body, self.weapons)] + [
+            Motion(n, n) for n in actors
+        ]
         self.health_bars = [EnemyHealth(actor) for actor in actors]
-        self.weapons.combat = self.combat
+        self.weapons.damage = self.combat.damage
         obstacles.extend((npc, npc.hitbox) for npc in actors)
         self.hud = Hud()
         self.view = ThirdPersonCamera(obstacles)
@@ -44,12 +48,15 @@ class Game(Entity):
     def reset(self) -> None:
         self.combat.reset()
         self.hud.wave.text = ""
+        self.hud.reset_dialogue()
         self.player.reset()
         self.hud.training.enabled = False
         self.hud.defeat.enabled = False
         self.hud.help.enabled = True
         self.embers.reset()
         self.weapons.reset()
+        for motion in self.motions:
+            motion.reset()
         self.hud.weapon(False, 0, self.weapons.ammo)
         self.view.reset()
         self.set_target(None)
@@ -80,7 +87,7 @@ class Game(Entity):
         elif key == "o" and self.player.health:
             if self.target is not None:
                 self.set_target(None)
-            elif self.combat.active:
+            elif self.combat.encounter.active:
                 candidates = (
                     n
                     for n in self.combat.actors
@@ -120,9 +127,9 @@ class Game(Entity):
 
     def tick(self, controls: Controls, dt: float) -> None:
         dt = min(dt, MAX_DT)
-        self.combat.effects(dt)
+        self.combat.damage.effects(dt)
         if not self.player.health:
-            fall = self.combat.falls[self.player.body]
+            fall = self.combat.damage.falls[self.player.body]
             self.view.frame_defeat(self.player.body, dt)
             self.hud.defeat.enabled = fall.settled
             return
@@ -133,23 +140,31 @@ class Game(Entity):
             self.player.body.rotation_y = self.heading()
         self.weapons.tick(dt, self.heading())
         self.combat.tick(dt)
+        for motion in self.motions:
+            motion.update(self.combat, dt)
         if self.target is not None and (
-            not self.target.hp or not self.target.enabled or not self.player.health
+            self.target.waiting
+            or not self.target.hp
+            or not self.target.enabled
+            or not self.player.health
         ):
             self.set_target(None)
-        label = self.combat.wave_label
+        self.hud.update_dialogue(self.combat, dt)
+        label = self.combat.encounter.wave_label
         if self.hud.wave.text != label:
             self.hud.wave.text = label
         self.hud.weapon(self.weapons.bow.enabled, self.weapons.hits, self.weapons.ammo)
         self.hud.vitals(self.player.health, self.player.stamina)
         if not self.player.health:
             body = self.player.body
-            self.combat.falls[body] = Defeat(body, self.weapons, self.player.collisions)
+            self.combat.damage.falls[body] = Defeat(
+                body, self.weapons, self.player.collisions
+            )
             self.hud.reticle.enabled = False
             self.hud.help.enabled = False
             self.hud.training.enabled = False
             for effect in (
-                *self.weapons.trail,
+                *self.weapons.motion.trail,
                 *self.weapons.arrows,
                 *self.combat.arrows,
                 self.weapons.bolt,

@@ -1,5 +1,4 @@
 import itertools
-from math import sin
 
 # Seconds, shoulder pitch/yaw, blade pitch/yaw/roll in character space.
 SWING = (
@@ -22,11 +21,6 @@ def swing_pose(t):
     return SWING[-1][1:]
 
 
-def stride(body, moving: bool, elapsed: float):
-    distance = 0.1 * sin(elapsed * 15) if moving else 0
-    body.left_leg.z, body.right_leg.z = distance, -distance
-
-
 def sword_pose(body, sword, t: float):
     lift, turn, pitch, yaw, roll = swing_pose(t)
     body.right_arm.rotation = (lift, turn, 0)
@@ -38,3 +32,7 @@ def shield_pose(body, shield, t: float):
     body.left_arm.rotation = (-85 * t, 30 * t, 0)
     shield.position = (-0.56 + 0.45 * t, 0.76 + 0.24 * t, 0.10 + 0.46 * t)
     shield.rotation = (0, -54 * (1 - t), 0)
+
+
+def archer_pose(npc, cooldown):
+    npc.bow.rotation_x = max(0, npc.delay - (cooldown - 0.3)) * 65

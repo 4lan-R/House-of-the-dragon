@@ -1,0 +1,14 @@
+{
+  "opening": [
+    ["Daemon", "Go on, surprise me!"],
+    ["Aaryan Targeryen", "Try to keep up."]
+  ],
+  "four_hits": [
+    ["Daemon", "Four hits! I let you have three."],
+    ["Aaryan Targeryen", "Best two out of three?"]
+  ],
+  "pulled_blow": [
+    ["Daemon", "Made you flinch!"],
+    ["Aaryan Targeryen", "Best two out of three?"]
+  ]
+}

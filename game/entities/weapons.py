@@ -2,23 +2,15 @@
 
 from math import ceil, cos, radians, sin
 
-from ursina import Entity, Vec3, camera, color, destroy
+from ursina import Entity, Vec3, camera, color
 
-from game.core.settings import MAX_ARROWS
-from game.entities.character.animations import SWING, shield_pose, sword_pose
+from game.core import settings as cfg
+from game.core.settings import BLOCK_COST, BOW_COST, MAX_ARROWS, SWORD_COST
+from game.entities.character.animations import SWING
 from game.entities.character.equipment import block, make_bow, make_shield, make_sword
+from game.entities.character.weapon_motion import WeaponMotion
 from game.entities.player import Player
-
-
-def launch_arrow(origin, aim):
-    arrow = Entity(position=origin)
-    block(arrow, (0, 0, -0.26), (0.038, 0.038, 0.52), "#8d502b")
-    block(arrow, (0, 0, 0), (0.085, 0.085, 0.15), "#e8faff")
-    block(arrow, (0, 0, -0.47), (0.05, 0.16, 0.14), "#eb3944")
-    arrow.look_at(aim)
-    arrow.direction = (aim - origin).normalized()
-    arrow.remaining = 42
-    return arrow
+from game.systems.projectiles import advance_friendly, clear_arrows, launch_arrow
 
 
 class Arsenal:
@@ -33,16 +25,8 @@ class Arsenal:
             color=color.hex("#ff6929"),
             enabled=False,
         )
-        self.trail = [
-            Entity(
-                model="cube",
-                scale=(0.052, 0.65, 0.035),
-                color=color.hex("#9eeaff"),
-                enabled=False,
-            )
-            for _ in range(9)
-        ]
         self.bow = make_bow(player.body)
+        self.motion = WeaponMotion(player.body, self.sword, self.shield, self.bow)
         self.targets = []
         for x, z in [(-3, -10), (3, -10), (4, -5), (6.6, 25.6), (8.25, 25.6)]:
             target = Entity(position=(x, 5.25 if z > 13 else 1.25, z), rotation_z=45)
@@ -63,9 +47,7 @@ class Arsenal:
         self.ammo = MAX_ARROWS
 
     def reset(self):
-        for arrow in self.arrows:
-            destroy(arrow)
-        self.arrows.clear()
+        clear_arrows(self.arrows)
         self.hits = 0
         self.bolt.enabled = False
         self.ammo = MAX_ARROWS
@@ -84,17 +66,22 @@ class Arsenal:
         self.bow.enabled = key == "2"
         self.shield.enabled = self.sword.enabled
         self.guard_held = False
-        self.raise_amount = 0
-        shield_pose(self.player.body, self.shield, self.raise_amount)
         self.swing = 0
-        sword_pose(self.player.body, self.sword, 0)
-        for echo in self.trail:
-            echo.enabled = False
-        self.bow.rotation = (0, 25, 18)
+        self.motion.reset()
 
     @property
     def guarding(self):
-        return self.guard_held and self.shield.enabled and not self.swing
+        return (
+            self.guard_held
+            and self.shield.enabled
+            and not self.swing
+            and self.player.stamina >= BLOCK_COST
+        )
+
+    def try_block(self, incoming):
+        if not self.guarding or incoming.dot(self.player.body.forward) < cfg.GUARD_DOT:
+            return False
+        return self.player.spend_stamina(BLOCK_COST)
 
     def practice(self, yaw: float):
         if self.bolt.enabled:
@@ -116,19 +103,17 @@ class Arsenal:
             return
         delta = self.bolt.position - self.player.body.position
         if 0 <= delta.y <= 1.78 and delta.x**2 + delta.z**2 <= 0.55**2:
-            self.combat.hit_hero(self.source, 10)
+            self.damage.hit_hero(self.source, cfg.DRILL_DAMAGE)
             self.bolt.enabled = False
 
     def strike(self, target, *, melee=False):
         if target in self.player.collisions.actors:
-            if target.waiting:
-                self.combat.active = True
-                return
             if melee and target in self.cut_targets:
                 return
             if melee:
                 self.cut_targets.add(target)
-            self.combat.damage_enemy(target, 25, melee)
+            if not self.damage.damage_enemy(target, cfg.HERO_DAMAGE, melee):
+                return
         elif target.name == "dummy":
             target.flash = 0.32
             target.color = color.hex("#ff5f50")
@@ -141,8 +126,11 @@ class Arsenal:
     def attack(self, yaw: float, target=None):
         if self.guarding or self.cooldown > 0 or (self.bow.enabled and self.ammo == 0):
             return
+        cost = SWORD_COST if self.sword.enabled else BOW_COST
+        if not self.player.spend_stamina(cost):
+            return
         self.player.body.rotation_y = yaw
-        self.cooldown = SWING[-1][0] if self.sword.enabled else 0.65
+        self.cooldown = SWING[-1][0] if self.sword.enabled else cfg.BOW_DELAY
         if self.sword.enabled:
             self.cut_targets.clear()
             self.swing = self.cooldown
@@ -198,10 +186,8 @@ class Arsenal:
         steps = max(1, ceil(duration * 120))
         for i in range(1, steps + 1):
             t = start + duration * i / steps
-            sword_pose(self.player.body, self.sword, t)
-            if 0.105 <= t <= 0.285:
-                grip = self.sword.world_position
-                axis = self.sword.up
+            grip, axis = self.motion.blade(t)
+            if SWING[1][0] <= t <= SWING[3][0]:
                 for j in range(3, 21):
                     point = grip + axis * (j * 0.06)
                     target = self.target_at(point)
@@ -210,12 +196,7 @@ class Arsenal:
                         break
                     if self.player.collisions.projectile_blocked(*point):
                         break
-                echo = self.trail.pop(0)
-                self.trail.append(echo)
-                echo.position = grip + axis * 0.86
-                echo.rotation = self.sword.world_rotation
-                echo.enabled = True
-                echo.alpha = 0.38
+                self.motion.trace(grip, axis)
 
     def tick(self, dt: float, yaw: float):
         for dummy in self.dummies:
@@ -225,41 +206,18 @@ class Arsenal:
                     dummy.color = color.white
                     dummy.alpha = dummy.opacity
         self.cooldown = max(0, self.cooldown - dt)
-        self.raise_amount = max(
-            0, min(1, self.raise_amount + (1 if self.guarding else -1) * dt * 8)
-        )
-        shield_pose(self.player.body, self.shield, self.raise_amount)
+        self.motion.tick(self.guarding, self.cooldown, dt)
         if self.bow.enabled or self.guarding:
             self.player.body.rotation_y = yaw
         if self.bolt.enabled:
             self.advance_bolt(dt)
-        for echo in self.trail:
-            if echo.enabled:
-                echo.alpha = max(0, echo.alpha - dt * 5)
-                echo.enabled = echo.alpha > 0.01
         if self.swing > 0:
             self.slash(dt)
-        self.bow.rotation_x = 18 * max(0, self.cooldown - 0.4) / 0.25
         for target in self.targets:
             if not target.enabled:
                 target.respawn -= dt
                 if target.respawn <= 0:
                     target.enabled = True
-        for arrow in self.arrows.copy():
-            travel = dt * 26
-            while travel > 0:
-                step = min(0.08, travel)
-                arrow.position += arrow.direction * step
-                arrow.remaining -= step
-                travel -= step
-                target = self.target_at(arrow.position)
-                if (
-                    target
-                    or arrow.remaining <= 0
-                    or self.player.collisions.projectile_blocked(*arrow.position)
-                ):
-                    if target:
-                        self.strike(target)
-                    self.arrows.remove(arrow)
-                    destroy(arrow)
-                    break
+        advance_friendly(
+            self.arrows, self.player.collisions, self.target_at, self.strike, dt
+        )

@@ -39,10 +39,7 @@ class Guard(Character):
             position=(x, y, z),
             rotation_y=180,
         )
-        self.opacity = 1.0
         arm_sentry(self, archer=index % 2 == 1)
-        self.hitbox = ((x - 0.55, x + 0.55), (y, y + 1.89), (z - 0.55, z + 0.55))
-        self.boxes = [self.hitbox]
 
 
 def castle_guard(world):

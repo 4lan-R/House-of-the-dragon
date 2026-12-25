@@ -9,6 +9,17 @@ RADIUS = 0.48
 HEIGHT = 1.78
 
 
+def update_hitbox(npc):
+    x, y, z = npc.position
+    r = 0.59 if npc.shield else 0.5
+    npc.hitbox = (
+        (x - r, x + r),
+        (y, y + (2.15 if npc.shield else 1.89)),
+        (z - r, z + r),
+    )
+    npc.boxes = [npc.hitbox]
+
+
 class CollisionWorld:
     def __init__(self, obstacles=()):
         self.actors = []

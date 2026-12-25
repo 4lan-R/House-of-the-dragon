@@ -1,4 +1,6 @@
 from game.core.input import Controls
+from game.core.settings import BLOCK_COST, BOW_COST, SWORD_COST
+from game.systems.collision import update_hitbox
 
 
 def encounter(game):
@@ -10,15 +12,45 @@ def encounter(game):
             game.tick(Controls(), 0.025)
 
     game.reset()
+    player = game.player
+    player.stamina = SWORD_COST
+    game.input("x")
+    assert game.weapons.swing and player.stamina == 0
+    game.reset()
+    game.input("2")
+    player.stamina = BOW_COST - 1
+    game.input("x")
+    assert game.weapons.ammo == 10 and not game.weapons.cooldown
+    player.stamina = BOW_COST
+    game.input("x")
+    assert game.weapons.ammo == 9 and player.stamina == 0
+    game.reset()
+    player.stamina = BLOCK_COST * 2
+    game.input("z")
+    game.input("x")
+    assert player.stamina == BLOCK_COST * 2
+    combat.damage.hit_hero(hero.forward, 8)
+    assert player.stamina == BLOCK_COST and player.health == 100
+    combat.damage.hit_hero(hero.forward, 10)
+    assert player.stamina == 0 and not game.weapons.guarding
+    combat.damage.hit_hero(hero.forward, 10)
+    assert player.health == 90
+    frames(60)
+    assert game.weapons.guarding
+    game.reset()
     game.input("o")
     assert game.target is None
     game.input("left mouse down")
     game.input("right mouse down")
     assert not game.weapons.swing and not game.weapons.guarding
     hero.position = (0, 0, 0)
-    frames(1)
+    frames(80)
+    assert not combat.encounter.active and all(
+        n.position == n.home for n in combat.actors
+    )
+    first = combat.encounter.waves[0][0]
+    game.weapons.strike(first)
     game.input("o")
-    first = combat.waves[0][0]
     assert game.target is first and game.health_bars[0].marker.enabled
     game.input("z")
     game.tick(Controls(right=1, look_x=0.5), 0.025)
@@ -32,41 +64,84 @@ def encounter(game):
     assert game.view.yaw != yaw
     game.reset()
     hero.position = (0, 0, 0)
+    game.weapons.strike(first)
     game.input("z")
-    frames(76)
-    first = combat.waves[0][0]
+    frames(90)
+    first = combat.encounter.waves[0][0]
     assert first.z < first.home.z
     assert all(n.position == n.home for n in combat.actors if n != first)
     assert not combat.arrows and game.player.health == 100
-    game.weapons.strike(game.trainer)
-    assert game.trainer.hp == 100 and not game.weapons.hits
+    assert game.trainer.hp == 300 and game.weapons.hits == 1
     game.input("z up")
     frames(60)
     assert game.player.health < 100
-    assert len({n for wave in combat.waves for n in wave}) == 11
+    assert len({n for wave in combat.encounter.waves for n in wave}) == 11
     for i, (swords, bows) in enumerate(((1, 0), (1, 1), (1, 2), (2, 2), (1, 0))):
-        squad = combat.waves[i]
-        assert combat.wave == i and sum(bool(n.sword) for n in squad) == swords
+        squad = combat.encounter.waves[i]
+        assert (
+            combat.encounter.wave == i and sum(bool(n.sword) for n in squad) == swords
+        )
         assert sum(bool(n.bow) for n in squad) == bows
         assert all(n.waiting for n in combat.actors if n.hp and n not in squad)
+        if i:
+            assert not combat.encounter.active and all(n.waiting for n in squad)
+            game.weapons.strike(squad[0])
         if i == 1:
             frames(40)
             assert combat.arrows and squad[0].position != squad[0].home
-        for n in squad:
-            combat.damage_enemy(n, 100)
+        if i == 4:
+            game.input("o")
+            assert game.target is game.trainer
+            for _ in range(3):
+                combat.damage.damage_enemy(game.trainer, 999)
             frames(1)
-            assert bool(combat.break_time) == (n == squad[-1] and i < 4)
+            assert game.target is None and game.trainer.hp == 1
+            assert game.trainer not in combat.damage.falls and game.trainer.waiting
+            break
+        for n in squad:
+            combat.damage.damage_enemy(n, 100)
+            frames(1)
+            assert bool(combat.encounter.break_time) == (n == squad[-1] and i < 4)
         assert not combat.arrows
         frames(82)
     assert game.hud.wave.text == "TRAINING COMPLETE"
+    assert (
+        game.hud.subtitle.enabled
+        and game.hud.dialogue.text == "Four hits! I let you have three."
+    )
+    frames(110)
+    assert game.hud.speaker.text == "Aaryan Targeryen"
+    frames(110)
+    assert not game.hud.subtitle.enabled
     game.reset()
-    assert not combat.arrows and not combat.pixels
+    assert not combat.arrows and not combat.damage.pixels
     assert all(n.enabled and n.position == n.home for n in combat.actors)
     archer = next(n for n in combat.actors if n.bow)
 
+    game.weapons.strike(archer)
+    assert combat.encounter.waves[0] == [archer] and archer.hp == 25
+    hero.position = game.trainer.position + game.trainer.forward * 1.4
+    game.weapons.strike(game.trainer)
+    assert archer.waiting and not game.trainer.waiting and combat.encounter.tags == 1
+    frames(24)
+    assert player.health == 75 and not combat.arrows
+    for _ in range(3):
+        game.weapons.strike(game.trainer)
+    assert (
+        combat.encounter.lesson
+        and not combat.encounter.active
+        and combat.encounter.wave == 0
+    )
+    game.weapons.strike(first)
+    assert combat.encounter.active and not first.waiting and game.trainer.waiting
+    game.reset()
+    assert combat.encounter.waves[0] == [first]
+
     def unlock_archer():
-        combat.damage_enemy(first, 100)
+        combat.damage.damage_enemy(first, 100)
         frames(81)
+        assert archer.waiting and not combat.encounter.active
+        game.weapons.strike(combat.encounter.waves[1][0])
         assert not archer.waiting
 
     unlock_archer()
@@ -96,31 +171,31 @@ def encounter(game):
         frames(18)
         assert game.player.health == health
         assert (hero.z == 5) == (health == 100)
-        assert combat.pixels
+        assert combat.damage.pixels
     game.reset()
     unlock_archer()
     archer.position = (0, 0, -12)
-    combat.bounds(archer)
+    update_hitbox(archer)
     game.view.yaw = 90
     game.input("o")
     assert game.target is archer
     game.input("2")
     game.input("x")
     frames(12)
-    assert archer.hp == 25 and combat.active and game.weapons.ammo == 9
-    assert combat.pixels
+    assert archer.hp == 25 and combat.encounter.active and game.weapons.ammo == 9
+    assert combat.damage.pixels
     game.reset()
     enemy = game.guards[0]
     for n in combat.actors:
         n.enabled = n == enemy
     enemy.position = (0, 0, -15.6)
-    combat.bounds(enemy)
-    combat.active = True
+    update_hitbox(enemy)
+    assert combat.encounter.engage(enemy)
     game.input("o")
     assert game.target is enemy
     game.input("x")
     frames(10)
-    assert enemy.hp == 25 and combat.pixels
+    assert enemy.hp == 25 and combat.damage.pixels
     bar = game.health_bars[0]
     assert abs(bar.fill.scale_x - 0.5) < 0.001 and bar.anchor.y > enemy.y + 1.9
     assert enemy.z > -15.6 and game.player.health == 100
@@ -145,22 +220,37 @@ def encounter(game):
     game.reset()
     assert bar.anchor.enabled and bar.fill.scale_x == 1
     hero.position = (3, 4, 11.9)
-    combat.push(hero, hero.forward, 1)
+    combat.damage.push(hero, hero.forward, 1)
     frames(10)
     assert hero.z <= 12.021
     game.reset()
-    # Restart while the bow user and trainer are still falling.
+    # Exercise real trainer swings, including a pulled finishing blow.
     game.input("2")
-    for squad in combat.waves[:-1]:
+    for squad in combat.encounter.waves[:-1]:
         for npc in squad:
-            combat.damage_enemy(npc, 100)
+            combat.damage.damage_enemy(npc, 100)
         frames(81)
-    combat.damage_enemy(game.trainer, 100)
+    trainer = game.trainer
+    hero.position = trainer.position + trainer.forward * 1.4
+    frames(30)
+    assert trainer.waiting and player.health == 100
+    game.weapons.strike(trainer)
+    player.health = 40
+    frames(24)
+    assert player.health == 15
+    frames(80)
+    assert player.health == 15 and trainer.waiting and combat.encounter.lesson
+    assert not combat.damage.falls and not trainer.attack_time
+    game.reset()
+    assert (
+        trainer.hp == 300 and not combat.encounter.lesson and not combat.encounter.tags
+    )
+    game.input("2")
     game.player.health = 1
     game.input("f")
     frames(52)
-    assert hero in combat.falls and game.trainer in combat.falls
-    assert hero.rotation_x < 0 and game.trainer.rotation_x < -85
+    assert hero in combat.damage.falls and game.trainer not in combat.damage.falls
+    assert hero.rotation_x < 0 and game.trainer.rotation_x == 0
     game.input("r")
-    assert not combat.falls and hero.rotation_x == game.trainer.rotation_x == 0
+    assert not combat.damage.falls and hero.rotation_x == game.trainer.rotation_x == 0
     assert game.weapons.sword.enabled and game.hud.help.enabled
