@@ -5,7 +5,6 @@ from math import cos, pi, radians, sin, sqrt
 from ursina import Vec3
 
 from game.core.settings import GRAVITY
-from game.world.terrain import ground
 
 IMPACT = 0.62
 SETTLED = 0.88
@@ -49,7 +48,7 @@ class Defeat:
                 x = self.start.x - sin(angle) * distance
                 z = self.start.z - cos(angle) * distance
                 if (
-                    ground(x, z) is None
+                    world.ground(x, z) is None
                     or world.clearance(x, z, self.floor)[0] != self.floor
                 ):
                     break

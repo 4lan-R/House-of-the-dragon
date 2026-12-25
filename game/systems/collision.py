@@ -11,21 +11,28 @@ HEIGHT = 1.78
 
 def update_hitbox(npc):
     x, y, z = npc.position
-    r = 0.59 if npc.shield else 0.5
+    r = 0.59 if getattr(npc, "shield", None) else 0.5
     npc.hitbox = (
         (x - r, x + r),
-        (y, y + (2.15 if npc.shield else 1.89)),
+        (y, y + (2.15 if getattr(npc, "shield", None) else 1.89)),
         (z - r, z + r),
     )
     npc.boxes = [npc.hitbox]
 
 
 class CollisionWorld:
-    def __init__(self, obstacles=()):
+    def __init__(self, obstacles=(), *, surface=ground, limit=LIMIT):
+        self.ground = surface
+        self.limit = limit
         self.actors = []
+        self.residents = []
+        self.gate = None
         # Index the same voxel boxes used by the renderer, including overhangs.
         self.cells = {}
         for item, _ in obstacles:
+            if getattr(item, "name", None) == "portcullis":
+                self.gate = item
+                continue
             for (left, right), (bottom, top), (back, front) in item.boxes:
                 bounds = (
                     left - RADIUS,
@@ -40,7 +47,11 @@ class CollisionWorld:
                         self.cells.setdefault((i, j), []).append(bounds)
 
     def projectile_blocked(self, x: float, y: float, z: float) -> bool:
-        terrain = ground(x, z)
+        if self.gate and all(
+            lo <= v <= hi for v, (lo, hi) in zip((x, y, z), self.gate.hitbox)
+        ):
+            return True
+        terrain = self.ground(x, z)
         if y <= (-0.45 if terrain is None else terrain):
             return True
         return any(
@@ -59,11 +70,18 @@ class CollisionWorld:
                 h
                 for dx in (-RADIUS, RADIUS)
                 for dz in (-RADIUS, RADIUS)
-                if (h := ground(x + dx, z + dz)) is not None
+                if (h := self.ground(x + dx, z + dz)) is not None
             ),
             default=-inf,
         )
         ceiling = inf
+        if self.gate:
+            (left, right), _, (back, front) = self.gate.hitbox
+            if (
+                left - RADIUS < x < right + RADIUS
+                and back - RADIUS < z < front + RADIUS
+            ):
+                ceiling = self.gate.y - HEIGHT
         for left, right, back, front, bottom, top in self.cells.get(
             (floor(x), floor(z)), ()
         ):
@@ -75,10 +93,15 @@ class CollisionWorld:
         return support, ceiling
 
     def walkable(self, x: float, z: float, y: float, *, ignore=None) -> bool:
-        if max(abs(x), abs(z)) > LIMIT or ground(x, z) is None:
+        if max(abs(x), abs(z)) > self.limit or self.ground(x, z) is None:
             return False
-        support, _ = self.clearance(x, z, y)
-        if support > y + 0.00001:
+        support, ceiling = self.clearance(x, z, y)
+        if y > ceiling + 0.00001 or support > y + 0.00001:
+            return False
+        if any(
+            n is not ignore and (n.x - x) ** 2 + (n.z - z) ** 2 < 0.9**2
+            for n in self.residents
+        ):
             return False
         return not any(
             actor is not ignore

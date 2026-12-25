@@ -1,0 +1,70 @@
+"""Map-specific geometry, navigation, enemies and camera."""
+
+from game.camera.third_person import ThirdPersonCamera
+from game.entities.character.motion import Motion
+from game.entities.guards import castle_guard
+from game.entities.resident import residents
+from game.entities.trainer import MainTrainer
+from game.systems.city_watch import CityWatch, city_guards
+from game.systems.collision import CollisionWorld
+from game.systems.combat import Combat
+from game.systems.waves import Encounter
+from game.ui.enemy_health import EnemyHealth
+from game.world import forest_trail, kings_landing
+from game.world.gate import Gate
+from game.world.world import build
+
+
+class Level:
+    def __init__(self, district=None):
+        self.district = district
+        self.world, obstacles = build(district)
+        self.obstacles = obstacles
+        self.guards = []
+        self.gate = None
+        if district is kings_landing:
+            self.guards = city_guards(self.world)
+        elif district is None:
+            self.guards = castle_guard(self.world)
+        self.trainer = None if district else MainTrainer(self.world)
+        self.dummies = [item for item, _ in obstacles if item.name == "dummy"]
+        surface = forest_trail.surface(district)
+        limit = (
+            int(
+                max(
+                    abs(forest_trail.start(district)),
+                    abs(forest_trail.start(district) + forest_trail.LENGTH),
+                )
+            )
+            + 1
+        )
+        self.collisions = CollisionWorld(obstacles, surface=surface, limit=limit)
+        if district:
+            self.gate = Gate(self.collisions.gate, district.GATE_SIGN, district.LIMIT)
+            self.collisions.residents = residents(self.world)
+            obstacles.extend((n, n.hitbox) for n in self.collisions.residents)
+        self.collisions.actors = (
+            self.guards if district else [*self.guards, self.trainer]
+        )
+        self.view = ThirdPersonCamera(obstacles, surface=surface, limit=limit)
+        self.combat = None
+
+    def activate(self, player, weapons):
+        self.world.enabled = True
+        player.collisions = self.collisions
+        weapons.dummies = self.dummies
+        if self.combat is None:
+            actors = self.collisions.actors
+            self.combat = Combat(
+                player, weapons, actors, CityWatch if self.district else Encounter
+            )
+            self.motions = [Motion(player.body, weapons)] + [
+                Motion(n, n) for n in actors
+            ]
+            for motion in self.motions:
+                motion.reset()
+            self.bars = [EnemyHealth(n) for n in actors]
+            for bar in self.bars:
+                bar.anchor.parent = self.world
+            self.obstacles.extend((n, n.hitbox) for n in actors)
+        weapons.damage = self.combat.damage

@@ -253,4 +253,4 @@ def encounter(game):
     assert hero.rotation_x < 0 and game.trainer.rotation_x == 0
     game.input("r")
     assert not combat.damage.falls and hero.rotation_x == game.trainer.rotation_x == 0
-    assert game.weapons.sword.enabled and game.hud.help.enabled
+    assert game.weapons.sword.enabled and not game.menu.root.enabled

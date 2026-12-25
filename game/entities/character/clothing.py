@@ -64,11 +64,25 @@ def army_uniform(box):
             )
 
 
+CLOTH = {"linen": "c6ac84", "ochre": "a35f3d", "sage": "72816a"}
+
+
+def tunic(box, tint):
+    box(0, 0.76, 0, 0.59, 0.75, 0.42, tint)
+    box(0, 0.64, 0, 0.63, 0.08, 0.46, "594037")
+    box(0.18, 0.49, 0.22, 0.14, 0.12, 0.03, "856543")
+    box(0, 1.06, 0.01, 0.36, 0.12, 0.44, "e1c39b")
+
+
 OUTFITS = {"dragon_dress": dragon_dress, "army_uniform": army_uniform}
+for name, tint in CLOTH.items():
+    OUTFITS[name] = lambda box, tint=tint: tunic(box, tint)
 
 
 def sleeve(box, outfit, skin):
-    if outfit == "army_uniform":
+    if outfit in CLOTH:
+        box(0, -0.16, 0, 0.17, 0.42, 0.33, CLOTH[outfit])
+    elif outfit == "army_uniform":
         box(0, -0.21, 0, 0.16, 0.46, 0.33, "16151e")
         box(0, -0.01, 0, 0.21, 0.164, 0.44, "da2134")
         box(0, -0.085, 0, 0.215, 0.036, 0.449, "8f1625")
@@ -80,7 +94,10 @@ def sleeve(box, outfit, skin):
 
 
 def boots(box, outfit):
-    if outfit == "army_uniform":
+    if outfit in CLOTH:
+        box(0, 0.29, 0, 0.23, 0.47, 0.3, "534441")
+        box(0, 0.09, 0.04, 0.25, 0.18, 0.39, "392c2a")
+    elif outfit == "army_uniform":
         box(0, 0.29, 0, 0.24, 0.48, 0.31, "272532")
         box(0, 0.13, 0.03, 0.26, 0.26, 0.395, "16151e")
         box(0, 0.26, 0, 0.27, 0.05, 0.34, "da2134")

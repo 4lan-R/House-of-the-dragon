@@ -22,7 +22,7 @@ SKIN = ("edaf80", "ae6645", "f5c49c", "bc7954", "885034")
 def guard_style(index: int) -> Appearance:
     return Appearance(
         skin=SKIN[index % len(SKIN)],
-        hair_color=HAIR[index],
+        hair_color=HAIR[index % len(HAIR)],
         eye_color="000000",
         hairstyle=("fringe", "knot", "swept")[index % 3],
         outfit="army_uniform",
@@ -30,8 +30,8 @@ def guard_style(index: int) -> Appearance:
 
 
 class Guard(Character):
-    def __init__(self, parent, index, x, z):
-        y = ground(x, z)
+    def __init__(self, parent, index, x, z, surface=ground):
+        y = surface(x, z)
         super().__init__(
             guard_style(index),
             parent=parent,

@@ -12,7 +12,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe main.py
 ```
 
-Move with WASD, hold Shift to run and press Space to jump. Move the mouse to look around and scroll to zoom. The game captures the cursor while playing. Press R to restart or Esc to exit. Cross the river on the bridge.
+Move with WASD, hold Shift to run and press Space to jump. Move the mouse to look around and scroll to zoom. The game captures the cursor while playing. Press R to restart. Press Esc to pause and view **Settings > Controls**, resume or quit. Press M to open the world map. The teal diamond marks your current location. Select a castle or its banner, then choose **Restart here** to begin a fresh run. Press M again to resume without restarting. Cross the river on the bridge.
 
 Hold a movement key and press Space to jump onto each higher ledge. You can walk down freely.
 
@@ -24,7 +24,35 @@ The sword comes with a shield. Hold **Z** to guard against frontal attacks. Rele
 
 During combat, press **O** to lock onto the nearest active enemy. A gold diamond marks the target. Move sideways to circle them, press **X** to attack or hold **Z** to block. Press **O** again for free mouse look. Defeating the target also releases the lock.
 
-### Training Castle
+### King's Landing
+
+Open Maps with M and select **King's Landing**. Follow the lanterns north along the main avenue. Pass the market and enter the central gate to reach the empty black throne. Side streets run between timber houses and around the castle. The houses are exterior scenery.
+
+Twenty-four soldiers guard the city. Patrols stay neutral until attacked. Hitting a guard alerts nearby soldiers. Press R to restart in the city or use Maps to return to the Training Pit.
+
+### Lower Ward
+
+The Lower Ward surrounds all four walls of King's Landing. Walk around the
+castle to the north gate and approach the portcullis. Follow the dirt road
+to the ring road, which loops through the four neighborhoods. Return through
+the same gate. Crossing keeps the city watch and hero in the same session.
+
+### Forest trail to Training Pit
+
+Head north from the Lower Ward ring road, directly in line with the city gate.
+Walk between the paired lanterns through the gap in the wooden fence. Follow
+the forest trail, cross the bridge and jump up the terraces to the Training
+Pit. For the return trip, go south past the bridge and follow the lanterns to
+the Lower Ward. Walking preserves your equipment, health, stamina, collectibles
+and encounter progress. Arrows in flight disappear at the forest crossing.
+
+### Minimap
+
+The bottom-left map stays north-up. The arrow shows the hero's facing.
+Gold marks the gate, ivory marks neutral guards and the trainer, red marks
+hostile soldiers, and teal marks residents.
+
+### Training Pit
 
 Cross the bridge and climb the terraces toward the crimson dragon flag. Five archers and five swordsmen guard the gate. The trainer carries a sword and shield in the center of the ring.
 

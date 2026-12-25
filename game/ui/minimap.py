@@ -1,0 +1,186 @@
+"""North-up radar. Bake static geometry once, then scroll under the hero."""
+
+from math import cos, radians, sin
+
+from PIL import Image, ImageDraw
+from ursina import Entity, Texture, camera, window
+
+from game.world import forest_trail, lower_ward
+from game.world.layout import ARENA_CENTER
+from game.world.terrain import river
+
+SIZE = 288
+C = SIZE // 2
+INK = "#211b29"
+GOLD = "#e6bd78"
+ROAD = "#e0c696"
+BUILDINGS = {
+    "house": "#985348",
+    "cottage": "#9c7148",
+    "tower": "#594255",
+    "gate_tower": "#594255",
+    "wall": "#695260",
+    "gate": "#695260",
+    "city_wall": "#574656",
+    "stall": "#ae5142",
+    "well": "#467b88",
+    "throne": "#261d2a",
+    "tree": "#396044",
+    "fence": "#6d493c",
+}
+
+
+def chart(level, scale):
+    center = C + level.collisions.limit * scale
+    image = Image.new("RGB", (center * 2, center * 2), "#34424a")
+    pen = ImageDraw.Draw(image)
+
+    def rect(left, back, right, front, fill, outline=None):
+        pen.rectangle(
+            (
+                center + left * scale,
+                center - front * scale,
+                center + right * scale,
+                center - back * scale,
+            ),
+            fill,
+            outline,
+            width=2,
+        )
+
+    def square(radius, fill):
+        rect(-radius, -radius, radius, radius, fill)
+
+    if level.district:
+        square(lower_ward.LIMIT, "#899261")
+        square(lower_ward.ROAD + 2, ROAD)
+        square(lower_ward.ROAD - 2, "#899261")
+        rect(-4, 60, 4, 90, ROAD)
+        square(lower_ward.WALL, "#bca380")
+        rect(-5, -60, 5, 60, ROAD)
+        rect(-60, -5, 60, 5, ROAD)
+        square(15, "#b39097")
+        rect(-2, -15, 2, 8, "#9c3946")
+    else:
+        square(level.collisions.limit, "#81945f")
+        rect(-1.5, -19, 1.5, 15, ROAD)
+        for x in range(-29, 30):
+            z = river(x)
+            rect(
+                x - 0.5,
+                z - 2.5,
+                x + 0.5,
+                z + 2.5,
+                "#447e93" if abs(x) > 1 else "#ad7750",
+            )
+        x, z = ARENA_CENTER
+        rect(x - 9.5, z - 7, x + 9.5, z + 7, "#ad8176")
+        pen.ellipse(
+            (
+                center - 6 * scale,
+                center - (z + 6) * scale,
+                center + 6 * scale,
+                center - (z - 6) * scale,
+            ),
+            ROAD,
+            "#963745",
+            4,
+        )
+    south = forest_trail.start(level.district)
+    rect(-13, south, 13, south + forest_trail.LENGTH, "#749354")
+    for i in range(forest_trail.LENGTH):
+        x = forest_trail.path_center(i)
+        rect(x - 2.5, south + i, x + 2.5, south + i + 1, ROAD)
+    for item, bounds in level.obstacles:
+        tint = BUILDINGS.get(item.name)
+        if not tint:
+            continue
+        # Perimeter meshes contain several walls sharing one large bounding box.
+        for (left, right), _, (back, front) in (
+            item.boxes if item.name in ("city_wall", "wall", "fence") else [bounds]
+        ):
+            rect(
+                left,
+                back,
+                right,
+                front,
+                tint,
+                "#593c37" if item.name in ("house", "cottage") else None,
+            )
+    return image
+
+
+class Minimap:
+    def __init__(self):
+        self.frame = Image.new("RGBA", (SIZE, SIZE))
+        self.texture = Texture(self.frame, filtering="bilinear")
+        self.display = Entity(
+            parent=camera.ui,
+            model="quad",
+            texture=self.texture,
+            scale=0.253,
+            position=(-window.aspect_ratio / 2 + 0.159, -0.34, -0.06),
+        )
+        self.mask = Image.new("L", self.frame.size)
+        ImageDraw.Draw(self.mask).ellipse((3, 3, SIZE - 4, SIZE - 4), fill=255)
+        self.timer = 0
+
+    def refresh(self, level, body, dt=0):
+        self.timer -= dt
+        if dt and self.timer > 0:
+            return
+        self.timer = 1 / 20
+        scale = 4 if level.district else 6
+        if not hasattr(level, "chart"):
+            level.chart = chart(level, scale)
+        base = level.chart
+        x, z = body.x, body.z
+        left = round(base.width / 2 + x * scale) - C
+        top = round(base.height / 2 - z * scale) - C
+        self.frame.paste(base.crop((left, top, left + SIZE, top + SIZE)))
+        pen = ImageDraw.Draw(self.frame)
+
+        def dot(px, pz, r, tint):
+            u = C + (px - x) * scale
+            v = C - (pz - z) * scale
+            pen.ellipse((u - r, v - r, u + r, v + r), tint, INK, 2)
+
+        for npc in level.collisions.actors:
+            if npc.enabled and npc.hp:
+                dot(npc.x, npc.z, 6, "#ff5450" if not npc.waiting else "#fff2ca")
+        for npc in level.collisions.residents:
+            dot(npc.x, npc.z, 5, "#85ead2")
+        if level.gate:
+            dot(0, level.gate.z, 9, "#ffbf3f")
+        for pad, width, tint in ((3, 13, INK), (6, 3, GOLD), (14, 2, "#b88b53")):
+            pen.ellipse(
+                (pad, pad, SIZE - pad - 1, SIZE - pad - 1), outline=tint, width=width
+            )
+        for angle in range(0, 360, 15):
+            a = radians(angle)
+            r = 125 if angle % 90 == 0 else 131
+            pen.line(
+                (C + cos(a) * r, C + sin(a) * r, C + cos(a) * 137, C + sin(a) * 137),
+                GOLD,
+                3,
+            )
+        pen.ellipse((C - 13, 4, C + 13, 30), INK, GOLD, 2)
+        pen.line([(C - 5, 23), (C - 5, 11), (C + 5, 23), (C + 5, 11)], "#fff2c0", 3)
+        yaw = radians(body.rotation_y)
+
+        def arrow(size, tint):
+            pen.polygon(
+                [
+                    (
+                        C + (i * cos(yaw) - j * sin(yaw)) * size,
+                        C + (i * sin(yaw) + j * cos(yaw)) * size,
+                    )
+                    for i, j in ((0, -1.2), (0.81, 0.86), (0, 0.51), (-0.81, 0.86))
+                ],
+                tint,
+            )
+
+        arrow(19, INK)
+        arrow(13, "#fff9e1")
+        self.frame.putalpha(self.mask)
+        self.texture.apply()

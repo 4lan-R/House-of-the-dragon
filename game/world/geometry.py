@@ -55,6 +55,8 @@ def build_landscape(block, rng: Random) -> None:
     for i in range(-34, 35, 4):
         for x, z in ((i, 35), (i, -35), (35, i), (-35, i)):
             size = rng.randint(4, 10)
+            if z == -35 and abs(x) < 18:
+                continue
             for j in range(size):
                 w = 1.45 * (size - j)
                 block(

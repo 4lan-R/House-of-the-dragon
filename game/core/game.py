@@ -1,22 +1,22 @@
-from math import atan2, degrees
+from math import atan2, cos, degrees, radians
 
-from ursina import Entity, application, time
+from ursina import Entity, scene, time
 
-from game.camera.third_person import ThirdPersonCamera
 from game.core.input import Controls, read_controls
+from game.core.level import Level
 from game.core.settings import MAX_DT
 from game.entities.character.defeat import Defeat
-from game.entities.character.motion import Motion
 from game.entities.embers import Embers
-from game.entities.guards import castle_guard
 from game.entities.player import Player
-from game.entities.trainer import MainTrainer
 from game.entities.weapons import Arsenal
-from game.systems.collision import CollisionWorld
-from game.systems.combat import Combat
-from game.ui.enemy_health import EnemyHealth, update_bars
+from game.systems.projectiles import clear_arrows
+from game.ui.enemy_health import update_bars
 from game.ui.hud import Hud
-from game.world.world import build
+from game.ui.menu import PauseMenu
+from game.ui.minimap import Minimap
+from game.world import forest_trail, kings_landing, lower_ward
+from game.world.layout import ARENA_CENTER
+from game.world.terrain import ground
 
 
 class Game(Entity):
@@ -24,52 +24,125 @@ class Game(Entity):
 
     def __init__(self):
         super().__init__()
-        self.world, obstacles = build()
-        self.guards = castle_guard(self.world)
-        self.trainer = MainTrainer(self.world)
-        self.player = Player(CollisionWorld(obstacles))
+        self.pit = Level()
+        self.city = None
+        self.player = Player(self.pit.collisions)
         self.embers = Embers()
-        self.weapons = Arsenal(
-            self.player, [item for item, _ in obstacles if item.name == "dummy"]
-        )
-        actors = [*self.guards, self.trainer]
-        self.player.collisions.actors = actors
-        self.combat = Combat(self.player, self.weapons, actors)
-        self.motions = [Motion(self.player.body, self.weapons)] + [
-            Motion(n, n) for n in actors
-        ]
-        self.health_bars = [EnemyHealth(actor) for actor in actors]
-        self.weapons.damage = self.combat.damage
-        obstacles.extend((npc, npc.hitbox) for npc in actors)
+        self.weapons = Arsenal(self.player, self.pit.dummies)
+        self.practice_targets = self.weapons.targets
+        for item in [*self.practice_targets, *self.embers.items]:
+            item.parent = self.pit.world
         self.hud = Hud()
-        self.view = ThirdPersonCamera(obstacles)
-        self.reset()
+        self.minimap = Minimap()
+        self.menu = PauseMenu(self.start_pit, self.start_city, self.map_position)
+        self.activate(self.pit)
+
+    def map_position(self):
+        return self.player.body.x, self.player.body.z, bool(self.level.district)
+
+    def activate(self, level, *, walking=False):
+        if hasattr(self, "level") and self.level is not level:
+            if walking:
+                clear_arrows(self.combat.arrows)
+                clear_arrows(self.weapons.arrows)
+                self.combat.damage.clear_pixels()
+                self.weapons.bolt.enabled = False
+            else:
+                self.combat.reset()
+            self.level.world.enabled = False
+        self.level = level
+        self.weapons.targets = [] if level.district else self.practice_targets
+        level.activate(self.player, self.weapons)
+        self.world = level.world
+        self.guards = level.guards
+        self.trainer = level.trainer
+        self.combat = level.combat
+        self.health_bars = level.bars
+        self.motions = level.motions
+        self.view = level.view
+        scene.fog_density = (39, 85) if level.district else (23, 62)
+        if not walking:
+            self.reset()
+
+    def walk_trail(self):
+        # The two landscapes overlap here. Translate the hero without resetting
+        # either encounter, player resources, camera heading or equipped gear.
+        leaving_city = self.level is self.city
+        if self.city is None:
+            self.city = Level(kings_landing)
+        previous = self.view
+        self.activate(self.pit if leaving_city else self.city, walking=True)
+        body = self.player.body
+        body.z += -forest_trail.OFFSET if leaving_city else forest_trail.OFFSET
+        self.motions[0].previous = body.position
+        self.view.yaw, self.view.pitch = previous.yaw, previous.pitch
+        self.view.zoom, self.view.distance = previous.zoom, previous.distance
+        self.view.aiming = self.weapons.bow.enabled
+        self.set_target(None)
+        self.hud.reset_dialogue()
+        self.hud.training.enabled = False
+        if leaving_city:
+            self.hud.score(self.embers.count, len(self.embers.items))
+        self.minimap.refresh(self.level, body)
+
+    def start_city(self):
+        if self.city is None:
+            self.city = Level(kings_landing)
+        self.activate(self.city)
 
     def reset(self) -> None:
         self.combat.reset()
         self.hud.wave.text = ""
         self.hud.reset_dialogue()
         self.player.reset()
+        if self.level.district:
+            self.level.gate.set_height(0)
+            self.player.body.position = self.level.district.SPAWN
         self.hud.training.enabled = False
         self.hud.defeat.enabled = False
-        self.hud.help.enabled = True
         self.embers.reset()
         self.weapons.reset()
         for motion in self.motions:
             motion.reset()
-        self.hud.weapon(False, 0, self.weapons.ammo)
+        self.hud.weapon(self.weapons.bow.enabled, self.weapons.hits, self.weapons.ammo)
         self.view.reset()
         self.set_target(None)
-        self.hud.score(0, len(self.embers.items))
+        if self.level.district:
+            self.hud.label.text = self.level.district.NAME.upper()
+            self.view.pitch = 2
+        else:
+            self.hud.score(0, len(self.embers.items))
         self.hud.vitals(self.player.health, self.player.stamina)
         self.view.follow(self.player.body.position, 0)
+        self.minimap.refresh(self.level, self.player.body)
         for bar in self.health_bars:
             bar.reset()
 
+    def start_pit(self):
+        self.activate(self.pit)
+        x, z = ARENA_CENTER
+        x -= 3
+        z -= 3
+        self.player.body.rotation_y = self.view.yaw = 45
+        self.view.pitch = 25
+        self.view.zoom = 5
+        self.player.body.position = (x, ground(x, z), z)
+        self.motions[0].reset()
+        self.minimap.refresh(self.level, self.player.body)
+        self.view.follow(self.player.body.position, 0)
+
     def input(self, key: str) -> None:
-        if key == "escape":
-            application.quit()
-        elif key == "r":
+        if key in ("escape", "m"):
+            if self.menu.page and (key == "escape" or self.menu.page == "maps"):
+                self.menu.close()
+            else:
+                self.menu.show("maps" if key == "m" else "settings")
+            return
+        if self.menu.page:
+            if key == "z up":
+                self.weapons.guard_held = False
+            return
+        if key == "r":
             self.reset()
         elif key == "space":
             self.player.jump()
@@ -120,12 +193,18 @@ class Game(Entity):
         return degrees(atan2(delta.x, delta.z))
 
     def in_training_ground(self):
-        return abs(self.player.body.x) < 9.5 and 13.5 < self.player.body.z < 27.5
+        return (
+            not self.level.district
+            and abs(self.player.body.x) < 9.5
+            and 13.5 < self.player.body.z < 27.5
+        )
 
     def update(self) -> None:
         self.tick(read_controls(), time.dt)
 
     def tick(self, controls: Controls, dt: float) -> None:
+        if self.menu.page:
+            return
         dt = min(dt, MAX_DT)
         self.combat.damage.effects(dt)
         if not self.player.health:
@@ -136,9 +215,19 @@ class Game(Entity):
         if self.target is None:
             self.view.look(controls.look_x, controls.look_y)
         self.player.move(controls, self.heading(), dt)
+        if self.player.health and forest_trail.change_map(
+            self.level.district, self.player.body.z
+        ):
+            self.walk_trail()
         if self.target is not None:
             self.player.body.rotation_y = self.heading()
+        if self.level.gate and self.player.health:
+            self.level.gate.tick(self.player.body, dt)
+            for resident in self.player.collisions.residents:
+                resident.walk(self.player.body, dt)
         self.weapons.tick(dt, self.heading())
+        if self.level.district:
+            self.combat.encounter.patrol(self.player, dt)
         self.combat.tick(dt)
         for motion in self.motions:
             motion.update(self.combat, dt)
@@ -161,7 +250,6 @@ class Game(Entity):
                 body, self.weapons, self.player.collisions
             )
             self.hud.reticle.enabled = False
-            self.hud.help.enabled = False
             self.hud.training.enabled = False
             for effect in (
                 *self.weapons.motion.trail,
@@ -179,8 +267,30 @@ class Game(Entity):
         if self.target is not None:
             self.view.track(self.heading(), self.target.position - position, dt)
             self.hud.reticle.enabled = False
-        self.hud.training.enabled = self.in_training_ground()
-        if self.embers.tick(position, dt):
+        self.update_location(position)
+        if not self.level.district and self.embers.tick(position, dt):
             self.hud.score(self.embers.count, len(self.embers.items))
         self.view.follow(position, dt)
+        self.minimap.refresh(self.level, self.player.body, dt)
         update_bars(self.health_bars, dt)
+
+    def update_location(self, position):
+        city = self.level.district
+        facing = cos(radians(self.view.yaw))
+        if city:
+            outside = max(abs(position.x), abs(position.z)) > lower_ward.WALL
+            name = lower_ward.NAME if outside else kings_landing.NAME
+            if self.hud.label.text != name.upper():
+                self.hud.label.text = name.upper()
+
+        distance = position.z - forest_trail.start(city)
+        if -11 < distance < forest_trail.LENGTH + 9 and abs(position.x) < 13:
+            target = "TRAINING PIT" if facing >= 0 else "LOWER WARD"
+            self.hud.location("FOREST TRAIL   /   " + target)
+        elif city:
+            dz = self.level.gate.z - position.z
+            target = lower_ward.NAME if dz > 0 else kings_landing.NAME
+            nearby = abs(position.x) < 6 and abs(dz) < 12 and dz * facing > 0
+            self.hud.location(target.upper() if nearby else None)
+        else:
+            self.hud.location("TRAINING PIT" if self.in_training_ground() else None)

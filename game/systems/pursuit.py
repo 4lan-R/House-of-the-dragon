@@ -4,8 +4,6 @@ from collections import deque
 from math import floor, hypot
 
 from game.core.settings import ARCHER_RETREAT_SPEED, NPC_SPEED
-from game.world.layout import LIMIT
-from game.world.terrain import ground
 
 
 class Pursuit:
@@ -13,9 +11,9 @@ class Pursuit:
         self.world = world
         self.tiles = {}
         self.goal = None
-        for x in range(-LIMIT, LIMIT + 1):
-            for z in range(-LIMIT, LIMIT + 1):
-                h = ground(x, z)
+        for x in range(-world.limit, world.limit + 1):
+            for z in range(-world.limit, world.limit + 1):
+                h = world.ground(x, z)
                 if h is not None and world.clearance(x, z, h)[0] <= h:
                     self.tiles[x, z] = h
 
@@ -49,7 +47,7 @@ class Pursuit:
         for c, s in ((1, 0), (0.8, 0.6), (0.8, -0.6), (0.28, 0.96), (0.28, -0.96)):
             nx = x + (dx * c - dz * s) * step
             nz = z + (dz * c + dx * s) * step
-            if ground(nx, nz) is None:
+            if self.world.ground(nx, nz) is None:
                 continue
             support, _ = self.world.clearance(nx, nz, y)
             if not y <= support <= y + 1 or not float(support).is_integer():
@@ -106,7 +104,7 @@ class Pursuit:
                 continue
             if any((nx - ox) ** 2 + (nz - oz) ** 2 < 0.95**2 for ox, oz in others):
                 continue
-            if ground(nx, nz) is None:
+            if self.world.ground(nx, nz) is None:
                 continue
             support, _ = self.world.clearance(nx, nz, y)
             # Only step onto terrain, never onto props or through walls.

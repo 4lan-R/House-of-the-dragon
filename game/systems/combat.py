@@ -12,11 +12,11 @@ from game.systems.waves import Encounter
 
 
 class Combat:
-    def __init__(self, player, weapons, actors):
+    def __init__(self, player, weapons, actors, encounter_type=Encounter):
         self.player = player
         self.actors = actors
         self.arrows = []
-        self.encounter = Encounter(actors, self.stop_attacks)
+        self.encounter = encounter_type(actors, self.stop_attacks)
         self.damage = Damage(player, weapons, self.encounter)
         self.ai = EnemyAI(player, self.damage, self.arrows)
         for npc in actors:

@@ -9,7 +9,9 @@ from game.world.terrain import ground
 
 
 class ThirdPersonCamera:
-    def __init__(self, obstacles: list):
+    def __init__(self, obstacles: list, *, surface=ground, limit=LIMIT):
+        self.ground = surface
+        self.limit = limit
         self.obstacles = obstacles
         camera.fov = FOV
         camera.ui_lens.set_film_size(
@@ -52,10 +54,10 @@ class ThirdPersonCamera:
         distance = 0.6
         while distance < self.zoom:
             point = focus + offset * distance
-            h = ground(point.x, point.z)
+            h = self.ground(point.x, point.z)
             if (h is not None and point.y < h + 0.2) or max(
                 abs(point.x), abs(point.z)
-            ) > LIMIT:
+            ) > self.limit:
                 break
             distance += 0.2
         # Pull in immediately at self.obstacles, ease back out as the view clears.

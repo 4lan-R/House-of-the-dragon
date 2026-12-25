@@ -4,6 +4,7 @@ from random import Random
 
 from ursina import Entity, Mesh
 
+from game.world import forest_trail, lower_ward
 from game.world.arena import court, standard
 from game.world.geometry import build_landscape
 from game.world.layout import TERRAIN_SEED
@@ -11,7 +12,7 @@ from game.world.structures import build_structures
 from game.world.vegetation import plant_trees
 
 
-def build() -> tuple[Entity, list]:
+def build(city=None) -> tuple[Entity, list]:
     rng = Random(TERRAIN_SEED)
     vertices, triangles, colors = [], [], []
     faces = [
@@ -40,8 +41,13 @@ def build() -> tuple[Entity, list]:
             colors.extend([tuple(c * light for c in rgb) + (1,)] * 4)
             triangles.extend([(n, n + 1, n + 2), (n, n + 2, n + 3)])
 
-    build_landscape(block, rng)
-    court(block)
+    if city:
+        city.paving(block)
+        lower_ward.paving(block)
+    else:
+        build_landscape(block, rng)
+        court(block)
+    forest_trail.floor(block, city)
     world = Entity(
         model=Mesh(vertices=vertices, triangles=triangles, colors=colors),
         double_sided=True,
@@ -61,7 +67,12 @@ def build() -> tuple[Entity, list]:
         obstacles.append((item, bounds))
         vertices, triangles, colors = [], [], []
 
-    build_structures(block, finish, rng)
-    standard(block, finish)
-    plant_trees(block, finish)
+    if city:
+        city.buildings(block, finish)
+        lower_ward.buildings(block, finish)
+    else:
+        build_structures(block, finish, rng)
+        standard(block, finish)
+        plant_trees(block, finish)
+    forest_trail.woodland(block, finish, city)
     return world, obstacles

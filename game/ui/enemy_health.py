@@ -43,14 +43,25 @@ class EnemyHealth:
             color=color.hex("#ffcc39"),
             enabled=False,
         )
-        Entity(
-            parent=self.anchor,
-            model="quad",
-            scale=(self.width + 0.065, 0.155),
-            color=color.hex("#211927"),
+        rim = "#efbf70" if npc.shield else "#b19472"
+        for padding, height, z, tint in (
+            (0.10, 0.175, 0, "#160f1e"),
+            (0.064, 0.136, -0.006, rim),
+            (0.033, 0.108, -0.012, "#302130"),
+        ):
+            Entity(
+                parent=self.anchor,
+                model="quad",
+                z=z,
+                scale=(self.width + padding, height),
+                color=color.hex(tint),
+            )
+        self.trail = self.layer("#ffcb69", -0.018)
+        self.fill = self.layer("#ee4152", -0.024)
+        self.shine = Entity(
+            parent=self.fill, model="quad", x=0.5, y=0.35, z=-0.006, scale=(1, 0.25)
         )
-        self.trail = self.layer("#ffcb69", -0.007)
-        self.fill = self.layer("#ee4152", -0.014)
+        self.waiting = None
         self.reset()
 
     def layer(self, tint, z):
@@ -69,7 +80,10 @@ class EnemyHealth:
 
     def sync(self, dt):
         npc = self.npc
-        self.fill.color = color.hex("#84899e" if npc.waiting else "#ee4152")
+        if self.waiting != npc.waiting:
+            self.waiting = npc.waiting
+            self.fill.color = color.hex("#88879b" if npc.waiting else "#e53c50")
+            self.shine.color = color.hex("#cac5d2" if npc.waiting else "#ff9290")
         self.anchor.enabled = npc.enabled and npc.hp > 0 and npc.opacity > 0.5
         if not self.anchor.enabled:
             return

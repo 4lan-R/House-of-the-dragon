@@ -22,6 +22,34 @@ def run(app, game: Game) -> None:
 
     for _ in range(4):
         app.step()
+    start = Vec3(player.position)
+    game.input("escape")
+    assert game.menu.settings.enabled and game.menu.root.enabled
+    game.input("x")
+    game.tick(Controls(forward=1, look_x=1), 0.04)
+    assert player.position == start and not game.weapons.swing
+    game.menu.maps_tab.on_click()
+    assert game.menu.maps.enabled and not game.menu.settings.enabled
+    game.input("escape")
+    assert not game.menu.root.enabled and player.position == start
+    game.input("m")
+    assert game.menu.selected is None and not game.menu.confirm.enabled
+    game.menu.sites["Training Pit"].on_click()
+    assert game.menu.confirm.enabled and player.position == start
+    game.menu.restart_selected()
+    assert game.in_training_ground() and not game.combat.encounter.active
+    assert game.player.collisions.walkable(player.x, player.z, player.y)
+    assert (
+        player.forward.dot((game.trainer.position - player.position).normalized())
+        > 0.99
+    )
+    game.weapons.strike(game.trainer)
+    game.input("escape")
+    before = Vec3(game.trainer.position)
+    game.tick(Controls(), 0.04)
+    assert game.trainer.position == before
+    game.input("escape")
+    game.reset()
     assert len(game.guards) == len({g.style.hair_color for g in game.guards}) == 10
     assert game.trainer.style.eye_color == player.style.eye_color
     assert game.trainer.style.outfit == player.style.outfit
@@ -265,3 +293,105 @@ def run(app, game: Game) -> None:
     print("Route complete:", game.hud.label.text)
     game.input("r")
     assert game.embers.count == 0 and all(g.enabled for g in game.embers.items)
+
+    # Both maps share one hero, but have independent navigation and combat.
+    game.input("m")
+    game.menu.sites["King's Landing"].on_click()
+    assert game.menu.selected == "King's Landing" and game.menu.page == "maps"
+    game.menu.restart_selected()
+    city = game.world
+    assert len(game.guards) == 24 and not game.pit.world.enabled
+    assert not game.weapons.targets and not game.trainer
+    assert sum(obj.name == "house" for obj, _ in game.view.obstacles) == 84
+    assert sum(obj.name == "throne" for obj, _ in game.view.obstacles) == 1
+    world = game.player.collisions
+    assert world.walkable(0, 49, 0) and not world.walkable(12, 61, 0)
+    assert not world.walkable(11, 33, 0) and not world.walkable(0, 9, 0)
+    for guard in game.guards:
+        assert world.walkable(guard.x, guard.z, guard.y, ignore=guard)
+    for _ in range(325):
+        game.tick(Controls(forward=1), 0.04)
+    assert 3.9 < player.z < 4.1 and not game.combat.encounter.active
+    assert any(n.position != n.home for n in game.guards)
+    game.input("r")
+    game.weapons.strike(game.guards[0])
+    game.tick(Controls(), 0.025)
+    assert 1 < len(game.combat.encounter.squad) < len(game.guards)
+    game.input("o")
+    assert game.target in game.guards
+    game.input("2")
+    game.input("x")
+    assert game.weapons.arrows
+    game.input("m")
+    game.menu.enter()
+    assert not city.enabled and game.pit.world.enabled
+    assert game.trainer and game.in_training_ground() and game.weapons.targets
+    assert not game.weapons.arrows and game.target is None
+    game.start_city()
+    assert game.world is city and city.enabled and not game.combat.encounter.active
+    assert all(n.hp == n.max_hp for n in game.guards)
+
+    # The north portcullis blocks passage until raised. Cross both ways.
+    gate = game.level.gate
+    assert not player.y and not game.player.collisions.walkable(0, gate.z, 0)
+    assert game.player.collisions.projectile_blocked(0, 1, gate.z)
+    player.position = (0, 0, 50)
+    game.input("2")
+    game.weapons.ammo = 6
+    game.player.health = 67
+    for _ in range(32):
+        game.tick(Controls(forward=1), 0.04)
+    assert 0 < gate.progress < 1
+    for _ in range(42):
+        game.tick(Controls(forward=1), 0.04)
+    assert game.level is game.city and city.enabled
+    assert game.hud.label.text == "LOWER WARD"
+    assert len(world.residents) == 20
+    assert (
+        game.player.health == 67 and game.weapons.ammo == 6 and game.weapons.bow.enabled
+    )
+    for _ in range(101):
+        game.tick(Controls(forward=1), 0.04)
+    assert abs(player.z - 78) < 0.01 and gate.progress == 0
+    assert game.minimap.frame.getpixel((0, 0))[3] == 0
+    assert game.minimap.frame.getpixel((144, 144))[3] == 255
+
+    # Walk the entire ring road using the normal player collision checks.
+    for yaw, x, z, steps in (
+        (90, 78, 78, 780),
+        (180, 78, -78, 1560),
+        (-90, -78, -78, 1560),
+        (0, -78, 78, 1560),
+        (90, 0, 78, 780),
+    ):
+        for _ in range(steps):
+            game.player.move(Controls(forward=1), yaw, 0.025)
+        assert abs(player.x - x) < 0.02 and abs(player.z - z) < 0.02, player.position
+    game.guards[0].hp = 25
+    game.view.yaw = 180
+    for _ in range(141):
+        game.tick(Controls(forward=1), 0.04)
+    assert game.hud.label.text == "KING'S LANDING" and player.z < 59
+    assert game.guards[0].hp == 25
+    assert game.player.health == 67 and game.weapons.ammo == 6
+
+    # Travel on foot, including the existing terrace jumps. Keep both encounters.
+    game.view.yaw = 0
+    for _ in range(950):
+        before = player.z
+        game.tick(Controls(forward=1), 0.04)
+        if game.in_training_ground():
+            break
+        if before == player.z and not game.player.speed_y:
+            game.input("space")
+    assert game.level is game.pit and game.in_training_ground(), player.position
+    assert game.weapons.bow.enabled and game.weapons.ammo == 6
+    assert game.player.health == 67 and game.hud.training.text == "TRAINING PIT"
+    game.view.yaw = 180
+    for _ in range(820):
+        game.tick(Controls(forward=1), 0.04)
+        if game.level is game.city and player.z < 80:
+            break
+    assert game.level is game.city and 78 < player.z < 80, player.position
+    assert game.guards[0].hp == 25 and game.player.health == 67
+    assert game.weapons.ammo == 6 and game.weapons.bow.enabled

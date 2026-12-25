@@ -46,9 +46,9 @@ class Encounter:
         if self.break_time:
             return f"NEXT WAVE IN {ceil(self.break_time)}"
         if self.wave == len(self.waves) - 1:
-            return "Hit the trainer to spar"
+            return "TRAINER READY"
         if not self.active:
-            return "Hit a soldier to start the next wave" if self.wave else ""
+            return f"WAVE {self.wave + 1} READY" if self.wave else ""
         remaining = sum(n.hp > 0 for n in self.waves[self.wave])
         return f"WAVE {self.wave + 1}/{len(self.waves)}    {remaining} LEFT"
 

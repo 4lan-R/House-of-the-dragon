@@ -24,11 +24,14 @@ class Damage:
         for fall in self.falls.values():
             fall.restore()
         self.falls.clear()
+        self.clear_pixels()
+        self.recoil.clear()
+        self.grace = 0
+
+    def clear_pixels(self):
         for bit in self.pixels:
             destroy(bit)
         self.pixels.clear()
-        self.recoil.clear()
-        self.grace = 0
 
     def tick(self, dt):
         self.grace = max(0, self.grace - dt)
