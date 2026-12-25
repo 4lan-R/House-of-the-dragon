@@ -6,6 +6,7 @@ from game.camera.occlusion import camera_limit
 from game.core.game import Game
 from game.core.input import Controls
 from game.entities.character import Character
+from game.systems.projectiles import launch_arrow
 from tests.combat import encounter
 
 
@@ -395,3 +396,205 @@ def run(app, game: Game) -> None:
     assert game.level is game.city and 78 < player.z < 80, player.position
     assert game.guards[0].hp == 25 and game.player.health == 67
     assert game.weapons.ammo == 6 and game.weapons.bow.enabled
+
+    player.position = (78, 0, 0)
+    game.view.yaw = 90
+    for _ in range(320):
+        game.tick(Controls(forward=1), 0.04)
+        if player.x >= 117:
+            break
+    assert player.x >= 117 and game.player.health == 67, player.position
+
+    game.input("m")
+    game.menu.sites["Dragon Pit"].on_click()
+    game.menu.restart_selected()
+    school = game.level.school
+    assert player.x == 117 and len(school.keepers) == 9
+    assert [d.style.label for d in school.dragons] == [
+        "Valerion",
+        "Solflare",
+        "Zyrax",
+        "Karaxes",
+        "Melys",
+    ]
+    assert all(d.style.label in school.status(d) for d in school.dragons)
+    black, gold = school.dragons[:2]
+    assert school.player_dragon is black and "YOUR DRAGON" in school.status(black)
+    assert len({d.style.hide for d in school.dragons}) == 5
+    assert len({d.style.horns for d in school.dragons}) == 5
+    assert gold.style.horns == "crown" and gold.style.wingspan > black.style.wingspan
+    amber, garnet, scarlet = school.dragons[2:]
+    assert amber.scale_x < garnet.scale_x < scarlet.scale_x
+    assert len(garnet.tail) > len(amber.tail) and garnet.head.z > amber.head.z
+    assert all(k.target is scarlet for k in school.keepers[-3:])
+    for left, right in zip(school.dragons[:4:2], school.dragons[1::2]):
+        assert right.z - left.z >= 20 and left.rotation_y == -right.rotation_y
+    observed = set()
+    game.input("e")
+    assert school.cue is None
+    # Walk down the central aisle and jump each riser.
+    jumps = 0
+    for _ in range(850):
+        before = player.x
+        game.tick(Controls(forward=1), 0.04)
+        for dragon in school.dragons:
+            if dragon.sleep == 1 or dragon.preen == 1:
+                observed.add(dragon.idle)
+        if player.x >= 221:
+            break
+        if before == player.x and not game.player.speed_y:
+            game.input("space")
+            jumps += 1
+    assert player.x >= 221 and player.y == 12 and jumps == 12, (player.position, jumps)
+    assert observed == {"preen", "sleep"}
+    for i in (*range(9), 8):
+        keeper = school.keepers[i]
+        keeper.target.idle = "sleep"
+        keeper.target.remaining = 10
+        keeper.target.pose(0, None, 0, 2)
+        assert keeper.target.eyes.scale_y < 0.05
+        player.position = (keeper.x - 2, keeper.y, keeper.z + 1)
+        assert game.level.collisions.walkable(
+            player.x, player.z, keeper.y - 0.11 + 1e-6
+        )
+        game.input("e")
+        assert school.cue == i
+        for _ in range(40):
+            game.tick(Controls(), 0.04)
+        assert keeper.target.eyes.scale_y == 1
+        for dragon in school.dragons:
+            active = dragon is keeper.target
+            assert any(s.enabled for s in dragon.fire) == (active and i % 3 == 2)
+            assert (dragon.wings[0].last > 0) == (
+                active and (i % 3 == 1 or dragon is gold)
+            )
+        for _ in range(48):
+            game.tick(Controls(), 0.04)
+        assert school.cue is None and len(school.completed) == i + 1
+        assert game.player.health == 100
+
+    # An approaching companion is intercepted, never hostile.
+    game.start_dragon_pit()
+    player.position = (124, 0, -10)
+    for _ in range(55):
+        game.tick(Controls(), 0.04)
+    handler = school.keepers[0]
+    assert school.greeting.blocking and handler.grip.rotation_z < -80
+    staff_axis = handler.staff.up.normalized()
+    for hand in (handler.left_hand, handler.right_hand):
+        offset = hand.world_position - handler.staff.world_position
+        assert (offset - staff_axis * offset.dot(staff_axis)).length() < 0.06
+    assert player.x < handler.x < black.x < school.greeting.origin.x
+    assert game.player.health == 100 and school.threat is None
+    for _ in range(105):
+        game.tick(Controls(), 0.04)
+    assert (black.position - school.greeting.origin).length() < 0.01
+
+    # Retreat clears a proximity warning. Hits from farther out provoke a response.
+    player.position = (134, 0, 6)
+    game.tick(Controls(), 0.04)
+    assert school.threat.dragon is gold
+    player.position = (134, 0, 0)
+    game.tick(Controls(), 0.04)
+    assert school.threat is None
+    target = game.weapons.target_at(gold.position + Vec3(0, 1, 0))
+    assert target is gold
+    # A real projectile can trigger a rampage from outside breath range.
+    game.weapons.arrows.append(
+        launch_arrow(player.position + Vec3(0, 1, 0), gold.position + Vec3(0, 1, 0))
+    )
+    for _ in range(32):
+        game.tick(Controls(), 0.04)
+    assert school.threat is None and gold in school.rages
+    event = school.rages[gold]
+    original = event.keeper
+    assert max(bit.world_y for bit in gold.fire if bit.enabled) > gold.head.world_y + 2
+    bars = {bar.npc: bar for bar in game.health_bars if bar.dragon}
+    assert set(bars) == set(school.dragons)
+    assert gold.hp == gold.max_hp - 25 and bars[gold].fill.scale_x < bars[gold].width
+    game.weapons.strike(black)
+    assert black.hp == black.max_hp and black not in school.rages
+    for _ in range(170):
+        game.tick(Controls(), 0.04)
+    assert len(event.falls) == 2 and sum(k.enabled for k in event.reserves) >= 3
+    for _ in range(240):
+        game.tick(Controls(), 0.04)
+    assert not school.rages and not original.enabled
+    assert school.keepers[2].enabled and school.keepers[2].target is gold
+    player.position = (school.keepers[2].x - 1.5, 0, school.keepers[2].z)
+    game.input("e")
+    assert school.cue == 2
+
+    game.start_dragon_pit()
+    player.position = (134, 0, 4)
+    game.view.yaw = 0
+    game.weapons.strike(gold)
+    for _ in range(56):
+        game.tick(Controls(), 0.04)
+    assert school.threat.dragon is gold
+    for _ in range(55):
+        game.tick(Controls(), 0.04)
+    assert game.player.health == 83 and school.threat.kind == "fire"
+    aim = Vec3(school.threat.aim)
+    for _ in range(10):
+        game.tick(Controls(right=1), 0.04)
+    assert school.threat.aim == aim and not school.threat.burning
+    safe_hp = game.player.health
+    for _ in range(25):
+        game.tick(Controls(), 0.04)
+    assert game.player.health == safe_hp and school.rages[gold].escaped
+    assert school.threat is None
+    for _ in range(6):
+        game.weapons.strike(gold)
+    game.tick(Controls(), 0.04)
+    assert gold.hp == 0 and not bars[gold].anchor.enabled
+    for dragon, dps in ((amber, 27), (garnet, 36), (scarlet, 48)):
+        game.start_dragon_pit()
+        assert gold.hp == gold.max_hp
+        player.position = (
+            dragon.x,
+            dragon.y,
+            dragon.z + (4 + 3.6 * dragon.scale_x - 0.4),
+        )
+        for _ in range(56):
+            game.tick(Controls(), 0.04)
+        assert school.threat.kind == "fire" and game.player.health == 100 - dps, (
+            game.player.health
+        )
+    for _ in range(70):
+        game.tick(Controls(), 0.04)
+        if not game.player.health:
+            break
+    assert not game.player.health
+    for _ in range(30):
+        game.tick(Controls(), 0.04)
+    assert game.hud.defeat.enabled and not any(s.enabled for s in scarlet.fire)
+    assert not any(s.enabled for s in scarlet.embers)
+    for dragon, distance, cost in ((gold, 2.65, 21), (amber, 4, 25)):
+        game.start_dragon_pit()
+        player.position = (dragon.x, dragon.y, dragon.z + distance)
+        hits = []
+        for _ in range(73):
+            hp = game.player.health
+            game.tick(Controls(), 0.04)
+            if game.player.health < hp:
+                hits.append(hp - game.player.health)
+                assert dragon.slash.enabled
+        assert hits == [cost] * 3 and game.player.health > 0
+        assert not dragon.slash.enabled
+
+    for dragon in (garnet, scarlet):
+        game.start_dragon_pit()
+        player.position = (dragon.x, dragon.y, dragon.z + 4)
+        for _ in range(32):
+            game.tick(Controls(), 0.04)
+        assert school.threat.dragon is dragon and school.threat.kind == "bite"
+        assert game.player.health == 0
+        for _ in range(25):
+            game.tick(Controls(), 0.04)
+        assert player.y > dragon.y + 1.5 and not game.hud.defeat.enabled
+        for _ in range(60):
+            game.tick(Controls(), 0.04)
+        assert abs(player.y - dragon.y - 0.36) < 0.01 and game.hud.defeat.enabled
+    game.start_dragon_pit()
+    assert player.y == 0 and game.player.health == 100

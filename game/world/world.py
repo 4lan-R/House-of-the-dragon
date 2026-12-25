@@ -4,7 +4,7 @@ from random import Random
 
 from ursina import Entity, Mesh
 
-from game.world import forest_trail, lower_ward
+from game.world import dragon_pit, forest_trail, lower_ward
 from game.world.arena import court, standard
 from game.world.geometry import build_landscape
 from game.world.layout import TERRAIN_SEED
@@ -44,6 +44,7 @@ def build(city=None) -> tuple[Entity, list]:
     if city:
         city.paving(block)
         lower_ward.paving(block)
+        dragon_pit.floor(block)
     else:
         build_landscape(block, rng)
         court(block)
@@ -70,6 +71,7 @@ def build(city=None) -> tuple[Entity, list]:
     if city:
         city.buildings(block, finish)
         lower_ward.buildings(block, finish)
+        dragon_pit.buildings(block, finish)
     else:
         build_structures(block, finish, rng)
         standard(block, finish)

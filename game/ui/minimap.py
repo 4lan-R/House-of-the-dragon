@@ -5,7 +5,7 @@ from math import cos, radians, sin
 from PIL import Image, ImageDraw
 from ursina import Entity, Texture, camera, window
 
-from game.world import forest_trail, lower_ward
+from game.world import dragon_pit, forest_trail, lower_ward
 from game.world.layout import ARENA_CENTER
 from game.world.terrain import river
 
@@ -15,6 +15,7 @@ INK = "#211b29"
 GOLD = "#e6bd78"
 ROAD = "#e0c696"
 BUILDINGS = {
+    "basalt": "#494254",
     "house": "#985348",
     "cottage": "#9c7148",
     "tower": "#594255",
@@ -53,6 +54,21 @@ def chart(level, scale):
 
     if level.district:
         square(lower_ward.LIMIT, "#899261")
+        rect(90, -6, dragon_pit.CENTER, 6, "#be9272")
+        rect(dragon_pit.CENTER, -4, dragon_pit.CENTERS[-1], 4, "#ac9791")
+        for level_index, pit in enumerate(dragon_pit.CENTERS):
+            u = center + scale * pit
+            r = scale * dragon_pit.RADIUS
+            pen.ellipse((u - r, center - r, u + r, center + r), "#8b7980")
+            for z in dragon_pit.ROOSTS[level_index]:
+                v = center - scale * z
+                r = scale * dragon_pit.RINGS[level_index]
+                pen.ellipse(
+                    (u - r, v - r, u + r, v + r),
+                    "#be9272",
+                    "#fbc461",
+                    3,
+                )
         square(lower_ward.ROAD + 2, ROAD)
         square(lower_ward.ROAD - 2, "#899261")
         rect(-4, 60, 4, 90, ROAD)
@@ -152,6 +168,17 @@ class Minimap:
             dot(npc.x, npc.z, 5, "#85ead2")
         if level.gate:
             dot(0, level.gate.z, 9, "#ffbf3f")
+            for dragon in level.school.dragons:
+                if dragon is level.school.player_dragon:
+                    dot(dragon.x, dragon.z, 12, "#70ffe3")
+                dot(dragon.x, dragon.z, 8, "#" + dragon.style.scales)
+            for trainer in level.school.keepers:
+                if trainer.enabled and trainer.boxes:
+                    dot(trainer.x, trainer.z, 6, "#ffbf3f")
+            for rage in level.school.rages.values():
+                for trainer in rage.reserves:
+                    if trainer.enabled and trainer.boxes:
+                        dot(trainer.x, trainer.z, 6, "#ffbf3f")
         for pad, width, tint in ((3, 13, INK), (6, 3, GOLD), (14, 2, "#b88b53")):
             pen.ellipse(
                 (pad, pad, SIZE - pad - 1, SIZE - pad - 1), outline=tint, width=width

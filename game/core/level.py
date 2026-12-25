@@ -8,9 +8,10 @@ from game.entities.trainer import MainTrainer
 from game.systems.city_watch import CityWatch, city_guards
 from game.systems.collision import CollisionWorld
 from game.systems.combat import Combat
+from game.systems.dragon_school import DragonSchool
 from game.systems.waves import Encounter
 from game.ui.enemy_health import EnemyHealth
-from game.world import forest_trail, kings_landing
+from game.world import dragon_pit, forest_trail, kings_landing
 from game.world.gate import Gate
 from game.world.world import build
 
@@ -38,8 +39,13 @@ class Level:
             )
             + 1
         )
+        self.school = None
+        if district:
+            limit = max(limit, dragon_pit.CENTERS[-1] + dragon_pit.RADIUS)
+            self.school = DragonSchool(self.world, obstacles)
         self.collisions = CollisionWorld(obstacles, surface=surface, limit=limit)
         if district:
+            self.collisions.school = self.school
             self.gate = Gate(self.collisions.gate, district.GATE_SIGN, district.LIMIT)
             self.collisions.residents = residents(self.world)
             obstacles.extend((n, n.hitbox) for n in self.collisions.residents)
@@ -64,6 +70,10 @@ class Level:
             for motion in self.motions:
                 motion.reset()
             self.bars = [EnemyHealth(n) for n in actors]
+            if self.school:
+                self.bars.extend(
+                    EnemyHealth(d, dragon=True) for d in self.school.dragons
+                )
             for bar in self.bars:
                 bar.anchor.parent = self.world
             self.obstacles.extend((n, n.hitbox) for n in actors)

@@ -3,7 +3,7 @@
 from math import pi, sin
 from random import Random
 
-from game.world import lower_ward
+from game.world import dragon_pit, lower_ward
 from game.world.layout import LIMIT
 from game.world.terrain import ground
 
@@ -26,6 +26,8 @@ def change_map(city, z):
 
 def surface(city):
     def sample(x, z):
+        if city and x > 90:
+            return dragon_pit.height(x, z)
         if city and max(abs(x), abs(z)) <= lower_ward.LIMIT:
             return 0
         if not city and max(abs(x), abs(z)) <= LIMIT:

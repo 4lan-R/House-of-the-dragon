@@ -4,6 +4,7 @@ from ursina import Vec3, camera, window
 
 from game.camera.occlusion import camera_limit
 from game.core.settings import DEFAULT_ZOOM, FOV, MAX_ZOOM, MIN_ZOOM, MOUSE_SENSITIVITY
+from game.entities.wyvern_style import GARNET, SCARLET
 from game.world.layout import LIMIT
 from game.world.terrain import ground
 
@@ -20,6 +21,7 @@ class ThirdPersonCamera:
         self.reset()
 
     def reset(self) -> None:
+        self.shoulder = 0
         self.pitch = 15
         self.aiming = False
         self.yaw = 0
@@ -46,13 +48,18 @@ class ThirdPersonCamera:
         slope = degrees(atan2(delta.y, hypot(delta.x, delta.z)))
         self.pitch += (max(5, min(50, 22 - slope * 0.55)) - self.pitch) * blend
 
-    def follow(self, position: Vec3, dt: float) -> None:
+    def follow(self, position: Vec3, dt: float, encounter=False) -> None:
         s, c = sin(radians(self.yaw)), cos(radians(self.yaw))
         focus = position + Vec3(0, 1.68 if self.aiming else 0.95, 0)
-        tilt = radians(self.pitch)
+        self.shoulder += (float(encounter and not self.aiming) - self.shoulder) * (
+            1 - exp(-6 * dt)
+        )
+        focus += Vec3(-c * 1.7, 0.98, s * 1.7) * self.shoulder
+        tilt = radians(self.pitch + self.shoulder * 6)
         offset = Vec3(-s * cos(tilt), sin(tilt), -c * cos(tilt))
+        zoom = self.zoom - max(0, self.zoom - 5.4) * self.shoulder
         distance = 0.6
-        while distance < self.zoom:
+        while distance < zoom:
             point = focus + offset * distance
             h = self.ground(point.x, point.z)
             if (h is not None and point.y < h + 0.2) or max(
@@ -61,10 +68,49 @@ class ThirdPersonCamera:
                 break
             distance += 0.2
         # Pull in immediately at self.obstacles, ease back out as the view clears.
-        limit = min(self.zoom, max(0.6, distance - 0.2))
+        limit = min(zoom, max(0.6, distance - 0.2))
         limit = camera_limit(self.obstacles, focus, offset, limit, dt)
         self.distance = min(
             limit, self.distance + (limit - self.distance) * (1 - exp(-6 * dt))
         )
         camera.position = focus + offset * self.distance
-        camera.rotation = (self.pitch - 5, self.yaw, 0)
+        camera.rotation = (self.pitch - 5 + self.shoulder * 8, self.yaw, 0)
+
+    def frame_lift(self, fall):
+        d = fall.dragon
+        # Favor the open side of the ring and keep the jaw and ground in shot.
+        side = d.right.normalized()
+        if side.z * d.z > 0:
+            side = -side
+        focus = (d.position + fall.start) * 0.5 + Vec3(
+            0, 1.65 + 0.45 * (fall.body.y - fall.floor), 0
+        )
+        camera.position = (
+            focus
+            + side * (8 + 2 * d.scale_x)
+            + d.forward.normalized() * 3
+            + Vec3(0, 2.5, 0)
+        )
+        camera.look_at(focus)
+        camera.rotation_z = 0
+
+    def frame_drill(self, school):
+        # A side view keeps the flame above the trainers visible.
+        dragon = school.keepers[school.cue].target
+        size = dragon.scale_x
+        offset, height, side, focus_y = (
+            (-11, 4.8, 14, 3),
+            (-17, 6.4, 0, 3.4),
+            (-8, 6, -18, 5.8),
+        )[school.cue % 3]
+        if dragon.style is SCARLET and school.cue % 3 == 2:
+            offset, height, side, focus_y = -9, 13, -16, 5.9
+        elif dragon.style is GARNET:
+            offset, height, side, focus_y = -10, 7, -21, 6.5
+        elif dragon.style.wingspan > 1:
+            offset, height, side = -19, 8, -16
+        camera.position = (
+            dragon.position + Vec3(-dragon.facing * offset, height, side) * size
+        )
+        camera.look_at(dragon.position + Vec3(3 * dragon.facing, focus_y, 0) * size)
+        camera.rotation_z = 0

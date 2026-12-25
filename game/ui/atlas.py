@@ -6,7 +6,7 @@ from random import Random
 
 from PIL import Image, ImageDraw
 
-from game.world import forest_trail, kings_landing, lower_ward
+from game.world import dragon_pit, forest_trail, kings_landing, lower_ward
 from game.world.layout import ARENA_CENTER
 from game.world.terrain import river
 from game.world.vegetation import TREES
@@ -200,6 +200,53 @@ def draw_map():
         pen.ellipse((x - 7, y + 7, x + 7, y + 21), INK)
         pen.rectangle((x - 7, y + 14, x + 7, y + r * 0.46), INK)
 
+    x, y = project(dragon_pit.CENTER, 0)
+    road([project(78, 0), project(dragon_pit.CENTERS[-1], 0)], 12)
+    for i, c in enumerate(dragon_pit.CENTERS[1:], 2):
+        u, v = project(c, 0)
+        pen.ellipse((u - 42, v - 42, u + 42, v + 42), INK, GOLD, 4)
+        pen.ellipse((u - 34, v - 34, u + 34, v + 34), RED, GOLD, 2)
+        for j in range(i):
+            a = u + (j - (i - 1) / 2) * 13
+            pen.rectangle((a - 3, v - 15, a + 3, v + 15), GOLD)
+    pen.ellipse((x - 56, y - 56, x + 56, y + 56), INK, GOLD, 4)
+    pen.ellipse((x - 49, y - 49, x + 49, y + 49), RED, GOLD, 2)
+    for side in (-1, 1):
+        pen.polygon(
+            [
+                (x + side * i, y + j)
+                for i, j in [
+                    (0, 3),
+                    (19, -29),
+                    (43, -14),
+                    (28, -11),
+                    (25, 2),
+                    (13, -2),
+                    (9, 16),
+                ]
+            ],
+            GOLD,
+            INK,
+            2,
+        )
+    pen.polygon(
+        [
+            (x + i, y + j)
+            for i, j in [
+                (-9, -27),
+                (0, -16),
+                (9, -27),
+                (6, -5),
+                (10, 9),
+                (0, 34),
+                (-10, 9),
+                (-6, -5),
+            ]
+        ],
+        GOLD,
+        INK,
+        2,
+    )
     fort(*project(0, 0), 58)
     fort(*project(*ARENA_CENTER, False), 44)
 

@@ -4,6 +4,7 @@ from ursina import Button, Entity, Text, Texture, application, camera, color, mo
 
 from game.entities.character.clothing import DRAGON
 from game.ui.atlas import HEIGHT, WIDTH, draw_map, project
+from game.world import dragon_pit
 from game.world.kings_landing import NAME as CITY_NAME
 from game.world.layout import ARENA_CENTER, MAP_NAME
 
@@ -15,7 +16,7 @@ CONTROLS = (
     ("Shift", "Sprint", "X", "Attack"),
     ("Space", "Jump", "Hold Z", "Block"),
     ("Mouse", "Look around", "O", "Toggle lock"),
-    ("Wheel", "Zoom", "E", "Refill in pit"),
+    ("Wheel", "Zoom", "E", "Refill / Train"),
     ("Esc", "Pause / Resume", "F", "Guard drill"),
     ("M", "Maps", "R", "Restart"),
 )
@@ -58,7 +59,8 @@ def button(parent, title, x, y, width, callback, tint="#332e40"):
 
 
 class PauseMenu:
-    def __init__(self, start_pit, start_city, locate):
+    def __init__(self, start_pit, start_city, locate, start_dragon):
+        self.start_dragon = start_dragon
         self.locate = locate
         self.page = None
         self.start_pit = start_pit
@@ -129,7 +131,8 @@ class PauseMenu:
         self.tags = {}
         for name, point, caption in (
             (MAP_NAME, project(*ARENA_CENTER, False), (958, 141)),
-            (CITY_NAME, project(0, 0), (1168, 753)),
+            (CITY_NAME, project(0, 0), (212, 753)),
+            (dragon_pit.NAME, project(dragon_pit.CENTER, 0), (1190, 865)),
         ):
             x, y = self.coordinates(*point)
             tx, ty = self.coordinates(*caption)
@@ -137,7 +140,9 @@ class PauseMenu:
             def choose(site=name):
                 self.select(site)
 
-            panel(page, (x + tx) / 2, y, tx - x - 0.076, 0.002, ink, -0.013)
+            panel(page, (x + tx) / 2, y, abs(tx - x) - 0.076, 0.002, ink, -0.013)
+            if ty != y:
+                panel(page, tx - 0.038, (y + ty) / 2, 0.002, abs(ty - y), ink, -0.013)
             panel(page, tx, ty, 0.22, 0.05, GOLD, -0.016)
             tag = button(page, name, tx, ty, 0.215, choose, "#592532")
             self.tags[name] = tag
@@ -187,7 +192,7 @@ class PauseMenu:
         self.selection.text = (
             f"Restart your run in {name}?"
             if name
-            else "Select a castle to choose your starting point."
+            else "Select a landmark to choose your starting point."
         )
         self.focus.enabled = bool(name)
         if name:
@@ -198,6 +203,9 @@ class PauseMenu:
     def restart_selected(self):
         if self.selected == MAP_NAME:
             self.enter()
+        elif self.selected == dragon_pit.NAME:
+            self.close()
+            self.start_dragon()
         elif self.selected == CITY_NAME:
             self.enter_city()
 

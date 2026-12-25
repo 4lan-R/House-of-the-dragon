@@ -107,11 +107,15 @@ class Arsenal:
             self.bolt.enabled = False
 
     def strike(self, target, *, melee=False):
-        if target in self.player.collisions.actors:
-            if melee and target in self.cut_targets:
+        school = self.player.collisions.school
+        if melee:
+            if target in self.cut_targets:
                 return
-            if melee:
-                self.cut_targets.add(target)
+            self.cut_targets.add(target)
+        if school and target in school.dragons:
+            if not school.strike(target, cfg.HERO_DAMAGE):
+                return
+        elif target in self.player.collisions.actors:
             if not self.damage.damage_enemy(target, cfg.HERO_DAMAGE, melee):
                 return
         elif target.name == "dummy":
@@ -154,6 +158,11 @@ class Arsenal:
         self.ammo -= 1
 
     def target_at(self, point):
+        world = self.player.collisions
+        if world.school and point.x > 110:
+            for dragon in world.school.dragons:
+                if world.contains(dragon, point):
+                    return dragon
         for npc in self.player.collisions.actors:
             if (
                 npc.enabled

@@ -29,7 +29,12 @@ class CollisionWorld:
         self.gate = None
         # Index the same voxel boxes used by the renderer, including overhangs.
         self.cells = {}
+        self.moving = []
+        self.school = None
         for item, _ in obstacles:
+            if getattr(item, "mobile_obstacle", False):
+                self.moving.append(item)
+                continue
             if getattr(item, "name", None) == "portcullis":
                 self.gate = item
                 continue
@@ -46,10 +51,18 @@ class CollisionWorld:
                     for j in range(floor(bounds[2]), floor(bounds[3]) + 1):
                         self.cells.setdefault((i, j), []).append(bounds)
 
+    @staticmethod
+    def contains(item, point):
+        return any(
+            all(lo <= v <= hi for v, (lo, hi) in zip(point, box)) for box in item.boxes
+        )
+
     def projectile_blocked(self, x: float, y: float, z: float) -> bool:
         if self.gate and all(
             lo <= v <= hi for v, (lo, hi) in zip((x, y, z), self.gate.hitbox)
         ):
+            return True
+        if any(item.enabled and self.contains(item, (x, y, z)) for item in self.moving):
             return True
         terrain = self.ground(x, z)
         if y <= (-0.45 if terrain is None else terrain):
@@ -98,6 +111,19 @@ class CollisionWorld:
         support, ceiling = self.clearance(x, z, y)
         if y > ceiling + 0.00001 or support > y + 0.00001:
             return False
+        for item in self.moving:
+            if not item.enabled or item is ignore or abs(x - item.x) > 10:
+                continue
+            for (left, right), (bottom, top), (back, front) in getattr(
+                item, "walk_boxes", item.boxes
+            ):
+                if (
+                    left - RADIUS < x < right + RADIUS
+                    and back - RADIUS < z < front + RADIUS
+                    and y < top
+                    and y + HEIGHT > bottom
+                ):
+                    return False
         if any(
             n is not ignore and (n.x - x) ** 2 + (n.z - z) ** 2 < 0.9**2
             for n in self.residents

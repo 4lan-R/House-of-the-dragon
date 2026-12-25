@@ -133,7 +133,7 @@ class Damage:
             sword_pose(npc, npc.sword, 0)
         return True
 
-    def hit_hero(self, source, damage, *, sparring=False, ranged=False):
+    def hit_hero(self, source, damage, *, sparring=False, ranged=False, push_scale=1):
         hero = self.player.body
         incoming = Vec3(source.x, 0, source.z).normalized()
         blocked = self.weapons.try_block(incoming)
@@ -149,7 +149,8 @@ class Damage:
                     self.push(
                         hero,
                         -incoming,
-                        cfg.HERO_ARROW_PUSH if ranged else cfg.HERO_MELEE_PUSH,
+                        (cfg.HERO_ARROW_PUSH if ranged else cfg.HERO_MELEE_PUSH)
+                        * push_scale,
                     )
         self.splash(
             hero.position + Vec3(0, 1, 0) + incoming * 0.44, blocked or sparring

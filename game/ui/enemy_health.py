@@ -1,5 +1,7 @@
 """World-space health meters that face the camera and respect scene depth."""
 
+from math import radians, tan
+
 from ursina import Entity, Vec3, camera, color
 
 
@@ -30,9 +32,15 @@ def update_bars(bars, dt):
 
 
 class EnemyHealth:
-    def __init__(self, npc):
+    def __init__(self, npc, *, dragon=False):
         self.npc = npc
-        self.width = 1.22 if npc.shield else 1.0
+        self.dragon = dragon
+        if dragon:
+            self.width = 1.45 + npc.scale_x
+            self.height = 8.5 * npc.scale_x + 0.35
+        else:
+            self.width = 1.22 if npc.shield else 1.0
+            self.height = 2.43 if npc.shield else 2.15
         self.anchor = Entity()
         self.marker = Entity(
             parent=self.anchor,
@@ -43,7 +51,7 @@ class EnemyHealth:
             color=color.hex("#ffcc39"),
             enabled=False,
         )
-        rim = "#efbf70" if npc.shield else "#b19472"
+        rim = "#efbf70" if dragon or npc.shield else "#b19472"
         for padding, height, z, tint in (
             (0.10, 0.175, 0, "#160f1e"),
             (0.064, 0.136, -0.006, rim),
@@ -80,14 +88,31 @@ class EnemyHealth:
 
     def sync(self, dt):
         npc = self.npc
-        if self.waiting != npc.waiting:
-            self.waiting = npc.waiting
-            self.fill.color = color.hex("#88879b" if npc.waiting else "#e53c50")
-            self.shine.color = color.hex("#cac5d2" if npc.waiting else "#ff9290")
+        waiting = not self.dragon and npc.waiting
+        if self.waiting != waiting:
+            self.waiting = waiting
+            self.fill.color = color.hex("#88879b" if waiting else "#e53c50")
+            self.shine.color = color.hex("#cac5d2" if waiting else "#ff9290")
         self.anchor.enabled = npc.enabled and npc.hp > 0 and npc.opacity > 0.5
         if not self.anchor.enabled:
             return
-        self.anchor.position = npc.position + Vec3(0, 2.43 if npc.shield else 2.15, 0)
+        if self.dragon and (camera.world_position - npc.world_position).length() > 32:
+            self.anchor.enabled = False
+            return
+        self.anchor.position = npc.position + Vec3(0, self.height, 0)
+        if self.dragon:
+            # Keep the meter below the HUD when the horns extend past the viewport.
+            pos = self.anchor.get_position(camera)
+            limit = pos.z * tan(radians(camera.fov / 2)) * 0.71 / camera.aspect_ratio
+            self.anchor.scale = 1
+            if pos.z > 0 and pos.y > limit:
+                self.anchor.position -= camera.up * (pos.y - limit)
+                # Bring the clamped meter in front of the snout without enlarging it.
+                self.anchor.world_position = (
+                    camera.world_position
+                    + (self.anchor.world_position - camera.world_position) * 0.42
+                )
+                self.anchor.scale = 0.42
         self.anchor.rotation = camera.world_rotation
         width = self.width * npc.hp / npc.max_hp
         self.fill.scale_x = width

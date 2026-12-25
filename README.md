@@ -30,6 +30,21 @@ Open Maps with M and select **King's Landing**. Follow the lanterns north along 
 
 Twenty-four soldiers guard the city. Patrols stay neutral until attacked. Hitting a guard alerts nearby soldiers. Press R to restart in the city or use Maps to return to the Training Pit.
 
+### Dragon Pit
+
+Follow the east road from the Lower Ward through the rocky pass, or press **M**, select **Dragon Pit** and choose **Restart here** for a fresh run.
+
+The first two pits each house two wyverns facing opposite directions across a wide aisle. They occasionally sleep or groom their wings and respond to a trainer even when asleep. The smallest pair lives at the entrance. Valerion is yours, marked with a teal ring on the minimap. Solflare spreads its wider wings during fire practice. Zyrax and Karaxes share the middle pit. All three keepers in the upper pit train Melys in one central ring. Follow the central path east and jump up each stone step with **Space** to reach the upper pits. Each pit tracks its own three drills.
+
+Stand near a staff-carrying trainer on a gold-edged platform and press **E**. Each trainer signals a different drill. The drills are bowing, spreading wings and breathing fire into the air. The drills are harmless and repeatable. Valerion will approach you when you enter its sight. A keeper steps in with a staff. The other four defend their space. Back away immediately if a warning appears. Solflare and Zyrax alternate three claw swipes up close. Face them and hold **Z** with the sword equipped to block, or move out of reach. Karaxes and Melys deliver a lethal bite, lift the hero and lower him before releasing him. Fire reaches up to 8 units from a provoked dragon. Sidestep after it starts breathing fire to leave the stream. A landed arrow or sword hit makes the dragon breathe skyward. If you dodge a committed attack or escape, it turns on the keepers and sweeps fire across the ring. Four reinforcements run in with staffs. A survivor takes over the station once the dragon calms. A defeated wyvern rests until restart. Your own dragon is immune to friendly fire. Complete all three to fill the training counter.
+
+| Dragon | Fire damage per second | Burst | Pause |
+| --- | ---: | ---: | ---: |
+| Solflare | 17 | 2.5 s | 2.5 s |
+| Zyrax | 27 | 3 s | 2 s |
+| Karaxes | 36 | 3.5 s | 1.75 s |
+| Melys | 48 | 4 s | 1.5 s |
+
 ### Lower Ward
 
 The Lower Ward surrounds all four walls of King's Landing. Walk around the

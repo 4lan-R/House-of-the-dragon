@@ -6,6 +6,7 @@ from game.core.input import Controls, read_controls
 from game.core.level import Level
 from game.core.settings import MAX_DT
 from game.entities.character.defeat import Defeat
+from game.entities.character.dragon_defeat import DragonDefeat
 from game.entities.embers import Embers
 from game.entities.player import Player
 from game.entities.weapons import Arsenal
@@ -14,7 +15,7 @@ from game.ui.enemy_health import update_bars
 from game.ui.hud import Hud
 from game.ui.menu import PauseMenu
 from game.ui.minimap import Minimap
-from game.world import forest_trail, kings_landing, lower_ward
+from game.world import dragon_pit, forest_trail, kings_landing, lower_ward
 from game.world.layout import ARENA_CENTER
 from game.world.terrain import ground
 
@@ -34,7 +35,9 @@ class Game(Entity):
             item.parent = self.pit.world
         self.hud = Hud()
         self.minimap = Minimap()
-        self.menu = PauseMenu(self.start_pit, self.start_city, self.map_position)
+        self.menu = PauseMenu(
+            self.start_pit, self.start_city, self.map_position, self.start_dragon_pit
+        )
         self.activate(self.pit)
 
     def map_position(self):
@@ -96,6 +99,7 @@ class Game(Entity):
         self.hud.reset_dialogue()
         self.player.reset()
         if self.level.district:
+            self.level.school.reset()
             self.level.gate.set_height(0)
             self.player.body.position = self.level.district.SPAWN
         self.hud.training.enabled = False
@@ -117,6 +121,16 @@ class Game(Entity):
         self.minimap.refresh(self.level, self.player.body)
         for bar in self.health_bars:
             bar.reset()
+
+    def start_dragon_pit(self):
+        self.start_city()
+        self.player.body.position = dragon_pit.SPAWN
+        self.player.body.rotation_y = self.view.yaw = 90
+        self.view.pitch = 6
+        self.motions[0].reset()
+        self.update_location(self.player.body.position)
+        self.minimap.refresh(self.level, self.player.body)
+        self.view.follow(self.player.body.position, 0)
 
     def start_pit(self):
         self.activate(self.pit)
@@ -175,6 +189,8 @@ class Game(Entity):
                 )
         elif key == "f" and self.player.health:
             self.weapons.practice(self.view.yaw)
+        elif key == "e" and self.player.health and self.level.school:
+            self.level.school.command(self.player.body)
         elif key == "e" and self.player.health and self.in_training_ground():
             self.weapons.refill()
         elif key in ("scroll up", "scroll down"):
@@ -209,7 +225,12 @@ class Game(Entity):
         self.combat.damage.effects(dt)
         if not self.player.health:
             fall = self.combat.damage.falls[self.player.body]
-            self.view.frame_defeat(self.player.body, dt)
+            if isinstance(fall, DragonDefeat):
+                self.view.frame_lift(fall)
+            else:
+                if self.level.school:
+                    self.level.school.finish_attack(dt)
+                self.view.frame_defeat(self.player.body, dt)
             self.hud.defeat.enabled = fall.settled
             return
         if self.target is None:
@@ -223,6 +244,12 @@ class Game(Entity):
             self.player.body.rotation_y = self.heading()
         if self.level.gate and self.player.health:
             self.level.gate.tick(self.player.body, dt)
+            if (
+                self.player.body.x > 78
+                or self.level.school.cue is not None
+                or self.level.school.rages
+            ):
+                self.level.school.tick(dt, self.player, self.combat.damage)
             for resident in self.player.collisions.residents:
                 resident.walk(self.player.body, dt)
         self.weapons.tick(dt, self.heading())
@@ -246,9 +273,14 @@ class Game(Entity):
         self.hud.vitals(self.player.health, self.player.stamina)
         if not self.player.health:
             body = self.player.body
-            self.combat.damage.falls[body] = Defeat(
-                body, self.weapons, self.player.collisions
-            )
+            threat = self.level.school.threat if self.level.school else None
+            if threat and threat.hit and threat.kind == "bite":
+                fall = DragonDefeat(
+                    body, self.weapons, self.player.collisions, threat.dragon
+                )
+            else:
+                fall = Defeat(body, self.weapons, self.player.collisions)
+            self.combat.damage.falls[body] = fall
             self.hud.reticle.enabled = False
             self.hud.training.enabled = False
             for effect in (
@@ -270,13 +302,28 @@ class Game(Entity):
         self.update_location(position)
         if not self.level.district and self.embers.tick(position, dt):
             self.hud.score(self.embers.count, len(self.embers.items))
-        self.view.follow(position, dt)
+        school = self.level.school
+        if (
+            school
+            and school.cue is not None
+            and school.nearby(self.player.body) is not None
+            and not self.combat.encounter.active
+        ):
+            self.view.frame_drill(school)
+        else:
+            reaction = school and (school.greeting.elapsed or school.threat)
+            self.view.follow(position, dt, encounter=bool(reaction))
         self.minimap.refresh(self.level, self.player.body, dt)
         update_bars(self.health_bars, dt)
 
     def update_location(self, position):
         city = self.level.district
         facing = cos(radians(self.view.yaw))
+        if city and dragon_pit.contains(position.x, position.z):
+            if self.hud.label.text != dragon_pit.NAME.upper():
+                self.hud.label.text = dragon_pit.NAME.upper()
+            self.hud.location(self.level.school.status(self.player.body))
+            return
         if city:
             outside = max(abs(position.x), abs(position.z)) > lower_ward.WALL
             name = lower_ward.NAME if outside else kings_landing.NAME
@@ -287,6 +334,8 @@ class Game(Entity):
         if -11 < distance < forest_trail.LENGTH + 9 and abs(position.x) < 13:
             target = "TRAINING PIT" if facing >= 0 else "LOWER WARD"
             self.hud.location("FOREST TRAIL   /   " + target)
+        elif city and position.x > 76 and abs(position.z) < 6:
+            self.hud.location("DRAGON PIT")
         elif city:
             dz = self.level.gate.z - position.z
             target = lower_ward.NAME if dz > 0 else kings_landing.NAME
