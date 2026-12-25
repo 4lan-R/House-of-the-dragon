@@ -4,6 +4,7 @@ from random import Random
 
 from ursina import Entity, Mesh
 
+from game.world.arena import court, standard
 from game.world.geometry import build_landscape
 from game.world.layout import TERRAIN_SEED
 from game.world.structures import build_structures
@@ -40,6 +41,7 @@ def build() -> tuple[Entity, list]:
             triangles.extend([(n, n + 1, n + 2), (n, n + 2, n + 3)])
 
     build_landscape(block, rng)
+    court(block)
     world = Entity(
         model=Mesh(vertices=vertices, triangles=triangles, colors=colors),
         double_sided=True,
@@ -60,5 +62,6 @@ def build() -> tuple[Entity, list]:
         vertices, triangles, colors = [], [], []
 
     build_structures(block, finish, rng)
+    standard(block, finish)
     plant_trees(block, finish)
     return world, obstacles

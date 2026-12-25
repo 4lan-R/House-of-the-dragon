@@ -1,0 +1,93 @@
+"""Reusable equipment models in character-local coordinates."""
+
+from ursina import Entity, color
+
+from .animations import shield_pose, sword_pose
+
+
+def arm_sentry(body, *, archer=False, shield=False):
+    """Use the hero's equipment models without granting player controls."""
+    body.sword = body.bow = body.shield = None
+    if archer:
+        body.bow = make_bow(body)
+        body.bow.rotation = (0, 67, 12)
+        body.bow.position = (0.42, 0.72, 0.32)
+        body.right_arm.rotation_x = -20
+    else:
+        body.sword = make_sword(body)
+        sword_pose(body, body.sword, 0)
+        body.sword.rotation_z = 12
+    if shield:
+        body.shield = make_shield(body)
+        shield_pose(body, body.shield, 0)
+    body.gear_parts = tuple(
+        part
+        for gear in (body.sword, body.bow, body.shield)
+        if gear is not None
+        for part in gear.children
+    )
+
+
+def block(parent, position, scale, tint):
+    return Entity(
+        parent=parent,
+        model="cube",
+        position=position,
+        scale=scale,
+        color=color.hex(tint),
+    )
+
+
+def make_shield(body):
+    shield = Entity(parent=body)
+    # Stepped kite shield with a brass rim, red chevrons and steel boss.
+    for y, width, height in (
+        (0.1, 0.76, 0.65),
+        (-0.29, 0.60, 0.13),
+        (-0.41, 0.40, 0.12),
+        (-0.52, 0.19, 0.1),
+    ):
+        block(shield, (0, y, 0), (width, height, 0.10), "#ecb558")
+        block(shield, (0, y, 0), (width - 0.09, height - 0.01, 0.115), "#263349")
+    block(shield, (0, 0.39, 0), (0.76, 0.065, 0.13), "#ffd37d")
+    for side in (-1, 1):
+        for i in range(4):
+            block(
+                shield,
+                (side * (0.255 - i * 0.067), 0.20 - i * 0.068, 0),
+                (0.085, 0.12, 0.13),
+                "#d62d43",
+            )
+        for y in (-0.14, 0.30):
+            block(shield, (side * 0.285, y, 0), (0.038, 0.038, 0.145), "#ffda85")
+    block(shield, (0, -0.16, 0), (0.09, 0.49, 0.13), "#bf223a")
+    block(shield, (0, 0, 0), (0.20, 0.20, 0.17), "#f2ba5a").rotation_z = 45
+    block(shield, (0, 0, 0), (0.12, 0.12, 0.21), "#c4d9e6").rotation_z = 45
+    return shield
+
+
+def make_sword(body):
+    grip = Entity(parent=body, position=(0.40, 0.61, 0.14))
+    block(grip, (0, 0, 0), (0.065, 0.34, 0.07), "#71383a")
+    block(grip, (0, -0.17, 0), (0.095, 0.08, 0.09), "#ffc35f")
+    block(grip, (0, 0.16, 0), (0.36, 0.07, 0.10), "#e39b36")
+    block(grip, (0, 0.16, 0), (0.09, 0.105, 0.12), "#cd273b")
+    block(grip, (0, 0.64, 0), (0.122, 0.90, 0.06), "#a6c5e5")
+    block(grip, (0.045, 0.64, 0), (0.038, 0.90, 0.065), "#effaff")
+    block(grip, (0, 1.14, 0), (0.069, 0.10, 0.05), "#e8faff")
+    return grip
+
+
+def make_bow(body):
+    grip = Entity(parent=body, position=(0.44, 0.74, 0.22))
+    block(grip, (0, 0, 0), (0.08, 0.32, 0.09), "#552a2b")
+    for side in (-1, 1):
+        for i in range(5):
+            block(
+                grip,
+                (0, side * (0.18 + 0.104 * i), -0.014 * i * i),
+                (0.076, 0.12, 0.093),
+                "#ffbf57" if i in (0, 4) else "#a55828",
+            )
+    block(grip, (0, 0, -0.24), (0.014, 1.2, 0.014), "#fce9bd")
+    return grip

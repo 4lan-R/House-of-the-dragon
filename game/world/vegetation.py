@@ -11,7 +11,7 @@ def trees():
         for z in range(-28, 29, 2):
             if abs(x) < 5 or abs(z - river(x)) < 5:
                 continue
-            if (abs(x) < 11 and z > 7) or hypot(x - 16, z - 12) < 7:
+            if (abs(x) <= 12 and z > 7) or hypot(x - 16, z - 12) < 7:
                 continue
             if abs(z + 13) < 3 or abs(z - 7) < 2 or abs(x - 16) < 2:
                 continue

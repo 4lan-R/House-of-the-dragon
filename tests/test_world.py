@@ -1,9 +1,11 @@
 import unittest
 
 from game.camera.occlusion import entry
-from game.systems.collision import walkable
+from game.systems.collision import CollisionWorld
 from game.world.layout import EMBERS, LIMIT, SPAWN
 from game.world.terrain import ground
+
+walkable = CollisionWorld().walkable
 
 
 class WorldTests(unittest.TestCase):

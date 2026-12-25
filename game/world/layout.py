@@ -6,6 +6,7 @@ from game.core.settings import WORLD_FILE
 
 _layout = json.loads(WORLD_FILE.read_text(encoding="utf-8-sig"))
 LIMIT: int = _layout["limit"]
+ARENA_CENTER = tuple(_layout["arena_center"])
 SPAWN = tuple(_layout["spawn"])
 EMBERS = tuple(map(tuple, _layout["embers"]))
 WALLS = tuple(map(tuple, _layout["walls"]))

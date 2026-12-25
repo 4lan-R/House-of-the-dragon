@@ -39,6 +39,9 @@ def build_landscape(block, rng: Random) -> None:
                 palette = ["e8cf96"]
             block(x, -3, z, 1, y + 3, 1, rng.choice(palette))
             if not path and rng.random() < 0.11:
+                flower = rng.choice(["ffe595", "f68465", "fff1ce"])
+                if abs(x) <= 10 and 13 <= z <= 28:
+                    continue
                 block(x, y, z, 0.09, 0.23, 0.09, "48844c")
                 block(
                     x,
@@ -47,7 +50,7 @@ def build_landscape(block, rng: Random) -> None:
                     0.18,
                     0.12,
                     0.18,
-                    rng.choice(["ffe595", "f68465", "fff1ce"]),
+                    flower,
                 )
     for i in range(-34, 35, 4):
         for x, z in ((i, 35), (i, -35), (35, i), (-35, i)):

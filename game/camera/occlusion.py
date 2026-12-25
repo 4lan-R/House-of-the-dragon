@@ -20,6 +20,10 @@ def camera_limit(obstacles, focus, offset, length: float, dt: float) -> float:
     origin, direction = tuple(focus), tuple(offset)
     limit = length
     for item, bounds in obstacles:
+        if not item.enabled or getattr(item, "hp", 1) == 0:
+            continue
+        if hasattr(item, "hitbox"):
+            bounds = item.hitbox
         target = 1.0
         if entry(bounds, origin, direction, length) is not None:
             hits = (entry(box, origin, direction, length) for box in item.boxes)
@@ -34,5 +38,8 @@ def camera_limit(obstacles, focus, offset, length: float, dt: float) -> float:
             item.opacity += max(-step, min(step, target - item.opacity))
             if abs(item.opacity - target) < 0.001:
                 item.opacity = target
-            item.alpha = item.opacity
+            for part in getattr(item, "fade_parts", (item,)):
+                part.alpha = item.opacity
+            for part in getattr(item, "gear_parts", ()):
+                part.alpha = item.opacity
     return limit
