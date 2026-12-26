@@ -3,8 +3,9 @@
 from math import pi, sin
 from random import Random
 
-from game.world import dragon_pit, lower_ward
+from game.world import dragon_pit, lower_ward, north_road
 from game.world.layout import LIMIT
+from game.world.regions import ROUTES
 from game.world.terrain import ground
 
 LENGTH = 56
@@ -26,6 +27,10 @@ def change_map(city, z):
 
 def surface(city):
     def sample(x, z):
+        if city and north_road.contains(x, z, False):
+            return 0
+        if city and max(abs(x), abs(z)) > 90 and any(r.approach(x, z) for r in ROUTES):
+            return 0
         if city and x > 90:
             return dragon_pit.height(x, z)
         if city and max(abs(x), abs(z)) <= lower_ward.LIMIT:
@@ -58,7 +63,11 @@ def floor(block, city):
                 else ("658846", "76964c", "619054")
             )
             block(x, -1, z, 1, 1, 1, tint)
-            if not path and rng.random() < 0.09:
+            if (
+                not path
+                and rng.random() < 0.09
+                and not (city and x < 0 and abs(z - north_road.FORK) < 3)
+            ):
                 block(x, 0, z, 0.13, 0.24, 0.13, "47713e")
                 block(
                     x,
@@ -72,6 +81,8 @@ def floor(block, city):
     for side in (-1, 1):
         for i in range(2, LENGTH, 5):
             for j in range(rng.randint(4, 8)):
+                if city and side < 0 and abs(start(city) + i - north_road.FORK) < 11:
+                    continue
                 block(
                     side * (16 + j * 0.5),
                     j * 1.25,
@@ -91,6 +102,8 @@ def woodland(block, finish, city):
                 x = side * (4.9 + 3.45 * row + rng.uniform(-0.55, 0.55))
                 z = start(city) + i + rng.uniform(-0.9, 0.9)
                 h = rng.uniform(4.4, 8.2)
+                if city and side < 0 and abs(z - north_road.FORK) < 5:
+                    continue
                 block(x, 0, z, 0.68, h * 0.72, 0.68, "68422c")
                 for j, tint in enumerate(("214938", "256044", "397c4b", "5c9855")):
                     w = (0.73 - j * 0.15) * h

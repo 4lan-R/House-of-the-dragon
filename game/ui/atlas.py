@@ -6,8 +6,16 @@ from random import Random
 
 from PIL import Image, ImageDraw
 
-from game.world import dragon_pit, forest_trail, kings_landing, lower_ward
+from game.world import (
+    dragon_pit,
+    forest_trail,
+    kings_landing,
+    lower_ward,
+    north_road,
+    winterfell,
+)
 from game.world.layout import ARENA_CENTER
+from game.world.regions import REGIONS, ROUTES
 from game.world.terrain import river
 from game.world.vegetation import TREES
 
@@ -20,6 +28,23 @@ RED = "#912f30"
 
 
 def project(x, z, city=True):
+    if city is winterfell and z < -60:
+        if z <= north_road.BEND or x > north_road.HALF:
+            return project(x - north_road.WEST, z + north_road.OFFSET)
+        u, v = project(-north_road.WEST, north_road.FORK)
+        return u + round(x * SCALE), round(
+            v
+            + (winterfell.ATLAS[1] - v)
+            * (z - north_road.BEND)
+            / (-winterfell.LIMIT - north_road.BEND)
+        )
+    if city in ROUTES:
+        _, v = city.local(x, z)
+        if v < -30:
+            ox, oz = city.origin
+            return project(ox + x, oz + z)
+    if city in REGIONS:
+        return city.ATLAS
     if not city:
         z += forest_trail.OFFSET
     return round(650 + x * SCALE), round(753 - z * SCALE)
@@ -178,6 +203,14 @@ def draw_map():
         for i in range(forest_trail.LENGTH)
     ]
     road([project(0, 90), *trail, project(0, 16, False)], 10)
+    road(
+        [
+            project(0, north_road.FORK),
+            project(-north_road.WEST, north_road.FORK),
+            winterfell.ATLAS,
+        ],
+        11,
+    )
     for i in range(0, len(trail), 5):
         x, y = trail[i]
         pen.ellipse((x - 3, y - 3, x + 3, y + 3), RED)
@@ -247,6 +280,11 @@ def draw_map():
         INK,
         2,
     )
+    for route in ROUTES:
+        a, b = route.xy(0, lower_ward.ROAD)
+        road([project(a, b + route.shift), route.ATLAS], 10)
+    for region in REGIONS:
+        fort(*region.ATLAS, 45)
     fort(*project(0, 0), 58)
     fort(*project(*ARENA_CENTER, False), 44)
 

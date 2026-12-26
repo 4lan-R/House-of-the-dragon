@@ -4,10 +4,18 @@ from random import Random
 
 from ursina import Entity, Mesh
 
-from game.world import dragon_pit, forest_trail, lower_ward
+from game.world import (
+    dragon_pit,
+    forest_trail,
+    kings_landing,
+    lower_ward,
+    north_road,
+    winterfell,
+)
 from game.world.arena import court, standard
 from game.world.geometry import build_landscape
 from game.world.layout import TERRAIN_SEED
+from game.world.regions import REGIONS, ROUTES
 from game.world.structures import build_structures
 from game.world.vegetation import plant_trees
 
@@ -41,14 +49,21 @@ def build(city=None) -> tuple[Entity, list]:
             colors.extend([tuple(c * light for c in rgb) + (1,)] * 4)
             triangles.extend([(n, n + 1, n + 2), (n, n + 2, n + 3)])
 
-    if city:
+    if city in REGIONS:
+        city.paving(block)
+    elif city:
         city.paving(block)
         lower_ward.paving(block)
         dragon_pit.floor(block)
+        for route in ROUTES:
+            route.road(block, city=True)
     else:
         build_landscape(block, rng)
         court(block)
-    forest_trail.floor(block, city)
+    if city not in REGIONS:
+        forest_trail.floor(block, city)
+    if city in (kings_landing, winterfell):
+        north_road.floor(block, city is winterfell)
     world = Entity(
         model=Mesh(vertices=vertices, triangles=triangles, colors=colors),
         double_sided=True,
@@ -68,13 +83,20 @@ def build(city=None) -> tuple[Entity, list]:
         obstacles.append((item, bounds))
         vertices, triangles, colors = [], [], []
 
-    if city:
+    if city in REGIONS:
+        city.buildings(block, finish)
+    elif city:
         city.buildings(block, finish)
         lower_ward.buildings(block, finish)
         dragon_pit.buildings(block, finish)
+        for route in ROUTES:
+            route.road(block, finish, city=True)
     else:
         build_structures(block, finish, rng)
         standard(block, finish)
         plant_trees(block, finish)
-    forest_trail.woodland(block, finish, city)
+    if city not in REGIONS:
+        forest_trail.woodland(block, finish, city)
+    if city in (kings_landing, winterfell):
+        north_road.scenery(block, finish, city is winterfell)
     return world, obstacles

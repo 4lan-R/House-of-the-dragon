@@ -17,6 +17,8 @@ def approach(value, target, step):
 def airspace(level, x, z):
     if level.collisions.ground(x, z) is not None:
         return True
+    if level.region:
+        return False
     if level.district and 90 < x < dragon_pit.CENTER and abs(z) <= 12:
         return True
     # Allow flight over the river and the full width of the forest entrance.
@@ -329,11 +331,11 @@ class Riding:
                 )
                 if abs(d.y - self.target) < 0.001:
                     self.phase = "air" if self.phase == "launch" else "perched"
-        if forest_trail.change_map(self.level.district, d.z):
-            g.player.body.position = d.position
-            g.walk_trail()
+        if g.cross_trail(d):
             self.transfer(g.level)
-            d.z = g.player.body.z
+            d.position = g.player.body.position
+        if self.level.weather:
+            self.level.weather.tick(d, dt)
 
         height = d.y - (self.level.collisions.ground(d.x, d.z) or 0)
         if self.phase == "perched":
@@ -371,7 +373,7 @@ class Riding:
                 label = "NEED MORE SPACE"
             elif self.speed:
                 label = "WALKING"
-        if self.level.district:
+        if self.level.district and not self.level.region:
             region = (
                 dragon_pit
                 if dragon_pit.contains(d.x, d.z)

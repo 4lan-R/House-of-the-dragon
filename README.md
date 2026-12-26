@@ -48,6 +48,33 @@ Strike Daemon to start a nonlethal duel. Watch his shield. A frontal strike agai
 
 Dialogue uses the scene names in `data/dialogue/training.json`. Each optional voice clip lives in `data/audio/<scene>-<line>.wav`, with line numbers starting at zero. Missing clips play as subtitles only.
 
+### Roads from the Lower Ward
+
+Leave King's Landing through the north gate and follow the ring road around the city walls. Take a lantern-lined bridge to a stronghold and follow it back to return. Your health, arrows and equipment carry over. For a fresh start, press **M**, select a landmark and choose **Restart here**.
+
+| Destination | Exit from the ring road | Landmarks |
+| --- | --- | --- |
+| Casterly Rock | West at the midpoint of the west side | Golden domes, crimson banners and twin stairways to the terraces |
+| The Eyrie | East from the northeast corner | Marble bridge, blue spires and a frozen waterfall above the clouds |
+| High Tide | East from the southeast corner | Two moored warships, a striped lighthouse and timber piers |
+| Storm's End | South at the midpoint of the south side | Round granite walls, rain and a ring of braziers |
+
+The road east from the midpoint of the east side still leads to the Dragon Pit. The ships at High Tide are scenery.
+
+| Casterly Rock | The Eyrie |
+| --- | --- |
+| ![Gold-domed citadel at sunset](docs/screenshots/casterly.jpg) | ![White towers above the clouds](docs/screenshots/eyrie.jpg) |
+| **High Tide** | **Storm's End** |
+| ![Teal sails beside the harbor](docs/screenshots/high-tide.jpg) | ![Rain over the round fortress](docs/screenshots/storms-end.jpg) |
+
+### Winterfell
+
+Leave King's Landing through the north gate and continue straight through the Lower Ward. At the forest crossroads turn left (west) for Winterfell. Follow the torches and turn right (north) at the snowy bend. You can walk or ride Valerion both ways without restarting. Going straight at the original crossroads takes you to the Training Pit.
+
+For a fresh run, press **M**, select **Winterfell** in the northwest, and choose **Restart here**. Follow the torchlit bridge across the frozen moat. The road leads between the gate towers to the great hall. Eight northern guards patrol the fortress and respond if attacked.
+
+![Aerial view of Winterfell's snowy towers and frozen moat](docs/screenshots/winterfell.jpg)
+
 ### King's Landing
 
 Open Maps with M and select **King's Landing**. Follow the lanterns north along the main avenue. Pass the market and enter the central gate to reach the empty black throne. Side streets run between timber houses and around the castle. The houses are exterior scenery.

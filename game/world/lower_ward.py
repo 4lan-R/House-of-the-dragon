@@ -30,7 +30,7 @@ def paving(b):
     for side in (-1, 1):
         for i in range(-95, 96, 10):
             for x, z in ((side * 102, i), (i, side * 102)):
-                if (z == 102 and abs(x) < 21) or (x == 102 and abs(z) < 21):
+                if abs(i) < 21 or (x == 102 and abs(abs(z) - 78) < 14):
                     continue
                 for j in range(rng.randint(3, 9)):
                     b(
@@ -128,7 +128,7 @@ def buildings(b, finish):
                 finish("laundry")
             well(place, finish, side * 70)
             for i in range(-90, 91, 3):
-                if side == 1 and abs(i) <= 3:
+                if abs(i) <= 3 or (place is b and side == 1 and abs(abs(i) - 78) <= 3):
                     continue
                 place(side * 90, 0, i, 0.6, 1.8, 3.1, WOOD)
             finish("fence")

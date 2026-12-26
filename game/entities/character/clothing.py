@@ -71,15 +71,14 @@ def royal_gown(box):
     box(0, 0.922, 0.25, 0.074, 0.086, 0.025, "49ded3")
 
 
-def army_uniform(box):
-    red, black, trim = "da2134", "16151e", "ffb950"
+def army_uniform(box, red="da2134", black="16151e", trim="ffb950", cape="9e1427"):
     # Black cuirass, red surcoat and rank chevrons.
     box(0, 0.76, 0, 0.61, 0.64, 0.41, black)
     box(0, 0.75, 0.21, 0.32, 0.64, 0.035, red)
     box(0, 0.62, 0, 0.65, 0.104, 0.49, "0c0b11")
     box(0, 0.62, 0.25, 0.133, 0.095, 0.034, trim)
     box(0, 1.06, 0, 0.63, 0.105, 0.49, red)
-    box(0, 0.73, -0.238, 0.63, 0.73, 0.065, "9e1427")
+    box(0, 0.73, -0.238, 0.63, 0.73, 0.065, cape)
     for side in (-1, 1):
         for i in range(3):
             box(
@@ -93,6 +92,21 @@ def army_uniform(box):
             )
 
 
+def northern_guard(box):
+    army_uniform(box, "315482", "293344", "d7e2eb", "243e63")
+    for side in (-1, 1):
+        for i in range(3):
+            box(
+                side * (0.09 + 0.095 * i),
+                1.054 - 0.04 * i,
+                0,
+                0.115,
+                0.135,
+                0.51,
+                "bfcbd5" if i % 2 else "e7eef4",
+            )
+
+
 CLOTH = {"linen": "c6ac84", "ochre": "a35f3d", "sage": "72816a"}
 
 
@@ -103,10 +117,21 @@ def tunic(box, tint):
     box(0, 1.06, 0.01, 0.36, 0.12, 0.44, "e1c39b")
 
 
+GUARD_TRIM = {
+    "army_uniform": "da2134",
+    "northern_guard": "869db4",
+    "storm_guard": "177654",
+    "tide_guard": "15958e",
+}
 OUTFITS = {
+    "storm_guard": lambda box: army_uniform(
+        box, "177654", "252f35", "e8ae35", "0e463c"
+    ),
+    "tide_guard": lambda box: army_uniform(box, "15958e", "173746", "f5c55e", "115763"),
     "royal_gown": royal_gown,
     "dragon_dress": dragon_dress,
     "army_uniform": army_uniform,
+    "northern_guard": northern_guard,
 }
 for name, tint in CLOTH.items():
     OUTFITS[name] = lambda box, tint=tint: tunic(box, tint)
@@ -120,11 +145,20 @@ def sleeve(box, outfit, skin):
             box(0, y, 0, 0.225, 0.042, 0.405, "efbf64")
     elif outfit in CLOTH:
         box(0, -0.16, 0, 0.17, 0.42, 0.33, CLOTH[outfit])
-    elif outfit == "army_uniform":
+    elif outfit in GUARD_TRIM:
+        accent = GUARD_TRIM[outfit]
         box(0, -0.21, 0, 0.16, 0.46, 0.33, "16151e")
-        box(0, -0.01, 0, 0.21, 0.164, 0.44, "da2134")
-        box(0, -0.085, 0, 0.215, 0.036, 0.449, "8f1625")
-        box(0, -0.32, 0, 0.17, 0.08, 0.35, "da2134")
+        box(0, -0.01, 0, 0.21, 0.164, 0.44, accent)
+        box(
+            0,
+            -0.085,
+            0,
+            0.215,
+            0.036,
+            0.449,
+            "8f1625" if outfit == "army_uniform" else "315482",
+        )
+        box(0, -0.32, 0, 0.17, 0.08, 0.35, accent)
     else:
         box(0, -0.14, 0, 0.16, 0.39, 0.32, "242432")
         box(0, -0.32, 0, 0.17, 0.05, 0.33, "da223c")
@@ -135,9 +169,10 @@ def boots(box, outfit):
     if outfit in CLOTH:
         box(0, 0.29, 0, 0.23, 0.47, 0.3, "534441")
         box(0, 0.09, 0.04, 0.25, 0.18, 0.39, "392c2a")
-    elif outfit == "army_uniform":
+    elif outfit in GUARD_TRIM:
+        accent = GUARD_TRIM[outfit]
         box(0, 0.29, 0, 0.24, 0.48, 0.31, "272532")
         box(0, 0.13, 0.03, 0.26, 0.26, 0.395, "16151e")
-        box(0, 0.26, 0, 0.27, 0.05, 0.34, "da2134")
+        box(0, 0.26, 0, 0.27, 0.05, 0.34, accent)
     else:
         box(0, 0.16, 0, 0.21, 0.32, 0.32, "211e2a")

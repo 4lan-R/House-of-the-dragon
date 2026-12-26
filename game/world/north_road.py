@@ -1,0 +1,122 @@
+"""King's Landing coordinates for the shared road to Winterfell."""
+
+from random import Random
+
+FORK = 110
+WEST = 76
+OFFSET = 216
+BEND = FORK - OFFSET
+HALF = 8
+LIMIT = abs(BEND) + HALF + 1
+
+
+def contains(x, z, north):
+    if north:
+        return (abs(x) <= HALF and BEND - HALF <= z <= -60) or (
+            0 <= x <= 54 and abs(z - BEND) <= HALF
+        )
+    return -58 <= x <= 0 and abs(z - FORK) <= HALF
+
+
+def crossing(x, z, north):
+    if north:
+        return x > 40 and abs(z - BEND) <= HALF
+    return x < -40 and abs(z - FORK) <= HALF
+
+
+def floor(b, north):
+    dx, dz = (WEST, -OFFSET) if north else (0, 0)
+    # Both worlds use the same seeded terrain across the handoff.
+    rng = Random(583)
+    for step in range(2, WEST + 11):
+        for offset in range(-10, 11):
+            path = (
+                abs(offset) <= 2
+                and step <= WEST + 2
+                or abs(step - WEST) <= 2
+                and offset > 0
+            )
+            snow = rng.random() < (step - 28) / 48
+            tint = rng.choice(
+                ("b7956c", "cda979", "aa916e")
+                if path
+                else (("e2effa", "d5e5ed") if snow else ("647955", "627450"))
+            )
+            if north and step < 16:
+                continue
+            # Overlay the first tiles on the existing forest floor.
+            if step <= 15 and not path:
+                continue
+            b(dx - step, -1, FORK + dz + offset, 1, 1.018 if step <= 15 else 1, 1, tint)
+
+    # Bank the sides with stepped rock, keeping the inside of the bend open.
+    def bank(x, z, h):
+        for j in range(h):
+            w = 6 - j * 0.55
+            b(x, j * 1.15, z, w, 1.15, w, "62717a" if j % 2 else "53616c")
+        b(x, h * 1.15, z, w, 0.27, w, "dceaf6" if x - dx < -34 else "71834d")
+
+    for side in (-1, 1):
+        for step in range(18, WEST + 12, 5):
+            if side < 0 or step < WEST - 10:
+                bank(dx - step, FORK + dz + side * 11, 3 + step % 4)
+    if north:
+        for z in range(BEND - 9, BEND + 11, 5):
+            bank(-11, z, 5)
+        for side in (-1, 1):
+            for z in range(BEND + 11, -62, 5):
+                bank(side * 11, z, 4 + z % 3)
+        for z in range(BEND + 11, -61):
+            for x in range(-10, 11):
+                tint = rng.choice(
+                    ("8894a1", "929eae", "a5afba")
+                    if abs(x) <= 2
+                    else ("dceaf6", "e4effb")
+                )
+                b(x, -1, z, 1, 1, 1, tint)
+
+
+def scenery(b, finish, north):
+    from game.world.winterfell import torch
+
+    def pine(x, z, h):
+        b(x, 0, z, 0.65, h * 0.6, 0.65, "49392e")
+        for i in range(4):
+            size = h * (0.63 - 0.14 * i)
+            b(x, h * (0.32 + 0.17 * i), z, size, h * 0.17, size, "214744")
+            b(x, h * (0.47 + 0.17 * i), z, size * 0.91, 0.17, size * 0.91, "d8e6ee")
+        finish("tree")
+
+    for s in (-1, 1):
+        for step in range(19, 86, 4):
+            if s == 1 and abs(step - WEST) < 5:
+                continue
+            pine(
+                (WEST if north else 0) - step,
+                (BEND if north else FORK) + s * 6.4,
+                5 + step % 5,
+            )
+        for step in (10, 24, 38, 52, 66, 76):
+            if north and step < 16 or step == 76 and s == 1:
+                continue
+            torch(
+                b,
+                finish,
+                (WEST if north else 0) - step,
+                (BEND if north else FORK) + s * 3.2,
+            )
+        if north:
+            for z in range(BEND + 10, -62, 4):
+                pine(s * 6.5, z, 6 + z % 4)
+            for z in range(BEND + 10, -61, 12):
+                torch(b, finish, s * 3.2, z)
+
+
+def chart(rect, north):
+    x = WEST if north else 0
+    z = BEND if north else FORK
+    rect(x - WEST - HALF, z - HALF, x - 12, z + HALF, "#a1b9af")
+    rect(x - WEST - 2.5, z - 2.5, x - 1, z + 2.5, "#cda979")
+    if north:
+        rect(-HALF, z + 2.5, HALF, -60, "#dceaf6")
+        rect(-2.5, z, 2.5, -60, "#8894a1")

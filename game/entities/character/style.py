@@ -11,7 +11,15 @@ class Appearance:
     eye_color: str
     hairstyle: Literal["ribbon", "fringe", "knot", "swept"]
     outfit: Literal[
-        "dragon_dress", "army_uniform", "royal_gown", "linen", "ochre", "sage"
+        "dragon_dress",
+        "army_uniform",
+        "northern_guard",
+        "storm_guard",
+        "tide_guard",
+        "royal_gown",
+        "linen",
+        "ochre",
+        "sage",
     ]
     eye_highlight: str | None = None
 

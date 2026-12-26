@@ -5,8 +5,16 @@ from math import cos, radians, sin
 from PIL import Image, ImageDraw
 from ursina import Entity, Texture, camera, window
 
-from game.world import dragon_pit, forest_trail, lower_ward
+from game.world import (
+    dragon_pit,
+    forest_trail,
+    kings_landing,
+    lower_ward,
+    north_road,
+    winterfell,
+)
 from game.world.layout import ARENA_CENTER
+from game.world.regions import ROUTES
 from game.world.terrain import river
 
 SIZE = 288
@@ -15,9 +23,14 @@ INK = "#211b29"
 GOLD = "#e6bd78"
 ROAD = "#e0c696"
 BUILDINGS = {
+    "northern_hall": "#546886",
     "basalt": "#494254",
     "house": "#985348",
     "cottage": "#9c7148",
+    "ship": "#c69341",
+    "arcade": "#1c7c82",
+    "roof": "#556679",
+    "arch": "#76615b",
     "tower": "#594255",
     "gate_tower": "#594255",
     "wall": "#695260",
@@ -53,7 +66,9 @@ def chart(level, scale):
     def square(radius, fill):
         rect(-radius, -radius, radius, radius, fill)
 
-    if level.district:
+    if level.region:
+        level.region.chart(square, rect)
+    elif level.district:
         square(lower_ward.LIMIT, "#899261")
         rect(90, -6, dragon_pit.CENTER, 6, "#be9272")
         rect(dragon_pit.CENTER, -4, dragon_pit.CENTERS[-1], 4, "#ac9791")
@@ -70,6 +85,8 @@ def chart(level, scale):
                     "#fbc461",
                     3,
                 )
+        for route in ROUTES:
+            route.draw_road(rect)
         square(lower_ward.ROAD + 2, ROAD)
         square(lower_ward.ROAD - 2, "#899261")
         rect(-4, 60, 4, 90, ROAD)
@@ -103,11 +120,14 @@ def chart(level, scale):
             "#963745",
             4,
         )
-    south = forest_trail.start(level.district)
-    rect(-13, south, 13, south + forest_trail.LENGTH, "#749354")
-    for i in range(forest_trail.LENGTH):
-        x = forest_trail.path_center(i)
-        rect(x - 2.5, south + i, x + 2.5, south + i + 1, ROAD)
+    if not level.region:
+        south = forest_trail.start(level.district)
+        rect(-13, south, 13, south + forest_trail.LENGTH, "#749354")
+        for i in range(forest_trail.LENGTH):
+            x = forest_trail.path_center(i)
+            rect(x - 2.5, south + i, x + 2.5, south + i + 1, ROAD)
+    if level.district in (kings_landing, winterfell):
+        north_road.chart(rect, level.district is winterfell)
     for item, bounds in level.obstacles:
         tint = BUILDINGS.get(item.name)
         if not tint:

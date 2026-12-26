@@ -7,6 +7,7 @@ from game.ui.atlas import HEIGHT, WIDTH, draw_map, project
 from game.world import dragon_pit
 from game.world.kings_landing import NAME as CITY_NAME
 from game.world.layout import ARENA_CENTER, MAP_NAME
+from game.world.regions import REGIONS
 
 GOLD = "#f1c47a"
 CREAM = "#fff1d8"
@@ -65,7 +66,8 @@ def button(parent, title, x, y, width, callback, tint="#332e40"):
 
 
 class PauseMenu:
-    def __init__(self, start_pit, start_city, locate, start_dragon):
+    def __init__(self, start_pit, start_city, locate, start_dragon, start_region):
+        self.start_region = start_region
         self.start_dragon = start_dragon
         self.locate = locate
         self.page = None
@@ -136,8 +138,9 @@ class PauseMenu:
         self.sites = {}
         self.tags = {}
         for name, point, caption in (
+            *((r.NAME, r.ATLAS, r.CAPTION) for r in REGIONS),
             (MAP_NAME, project(*ARENA_CENTER, False), (958, 141)),
-            (CITY_NAME, project(0, 0), (212, 753)),
+            (CITY_NAME, project(0, 0), (212, 642)),
             (dragon_pit.NAME, project(dragon_pit.CENTER, 0), (1190, 865)),
         ):
             x, y = self.coordinates(*point)
@@ -214,6 +217,12 @@ class PauseMenu:
             self.start_dragon()
         elif self.selected == CITY_NAME:
             self.enter_city()
+        else:
+            for region in REGIONS:
+                if self.selected == region.NAME:
+                    self.close()
+                    self.start_region(region)
+                    break
 
     def enter_city(self):
         self.close()

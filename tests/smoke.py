@@ -7,6 +7,7 @@ from game.core.game import Game
 from game.core.input import Controls
 from game.entities.character import Character
 from game.systems.projectiles import launch_arrow
+from game.world.regions import ROUTES
 from tests.combat import encounter
 
 
@@ -324,12 +325,33 @@ def run(app, game: Game) -> None:
     game.input("r")
     assert game.embers.count == 0 and all(g.enabled for g in game.embers.items)
 
-    # Both maps share one hero, but have independent navigation and combat.
+    # Follow the northern road from the snowfield over the moat to the hearth.
+    game.input("m")
+    game.menu.sites["Winterfell"].on_click()
+    game.menu.restart_selected()
+    north = game.level
+    assert len(game.guards) == 8 and not north.school and not north.gate
+    assert game.hud.label.text == "WINTERFELL"
+    assert not north.collisions.walkable(12, -22, 0)
+    for _ in range(380):
+        game.tick(Controls(forward=1), 0.04)
+    assert 16 < player.z < 18 and player.y == 0
+    assert not any(layer.enabled for layer in north.weather.layers)
+    game.weapons.strike(game.guards[0])
+    assert game.combat.encounter.active
+    game.input("r")
+    game.tick(Controls(), 0.04)
+    assert not game.combat.encounter.active and all(
+        layer.enabled for layer in north.weather.layers
+    )
+
+    # All maps share one hero, but have independent navigation and combat.
     game.input("m")
     game.menu.sites["King's Landing"].on_click()
     assert game.menu.selected == "King's Landing" and game.menu.page == "maps"
     game.menu.restart_selected()
     city = game.world
+    assert not north.world.enabled
     assert len(game.guards) == 36 and not game.pit.world.enabled
     assert not game.weapons.targets and not game.trainer
     assert sum(obj.name == "house" for obj, _ in game.view.obstacles) == 84
@@ -464,6 +486,59 @@ def run(app, game: Game) -> None:
         for _ in range(steps):
             game.player.move(Controls(forward=1), yaw, 0.025)
         assert abs(player.x - x) < 0.02 and abs(player.z - z) < 0.02, player.position
+    # Walk the fork in both directions without using the map or resetting gear.
+    for yaw, steps, level, x, z in (
+        (0, 200, game.city, 0, 110),
+        (-90, 475, north, 0, -106),
+        (0, 625, north, 0, -6),
+        (180, 625, north, 0, -106),
+        (90, 475, game.city, 0, 110),
+        (180, 200, game.city, 0, 78),
+    ):
+        game.view.yaw = yaw
+        for _ in range(steps):
+            game.player.move(Controls(forward=1), yaw, 0.04)
+            game.cross_trail(player)
+        assert (
+            game.level is level
+            and abs(player.x - x) < 0.02
+            and abs(player.z - z) < 0.02
+        ), player.position
+        assert (
+            game.weapons.bow.enabled
+            and game.weapons.ammo == 6
+            and game.player.health == 67
+        )
+
+    # Take each new road from the ring to the stronghold, then return.
+    for route in ROUTES:
+        x, z = route.xy(0, 78)
+        player.position = (x, 0, z + route.shift)
+        for yaw in (route.yaw, route.yaw + 180):
+            game.view.yaw = yaw
+            for _ in range(600):
+                game.player.move(Controls(forward=1), yaw, 0.04)
+                game.cross_trail(player)
+            if yaw == route.yaw:
+                assert (
+                    game.level.region is route and abs(player.x) + abs(player.z) < 0.02
+                )
+                assert all(
+                    game.level.collisions.walkable(n.x, n.z, n.y, ignore=n)
+                    for n in game.guards
+                )
+                game.tick(Controls(), 0.04)
+            else:
+                assert (
+                    game.level is game.city
+                    and abs(player.x - x) + abs(player.z - z - route.shift) < 0.02
+                )
+            assert (
+                game.weapons.ammo == 6
+                and game.weapons.bow.enabled
+                and game.player.health == 67
+            )
+    player.position = (0, 0, 78)
     game.guards[0].hp = 25
     game.view.yaw = 180
     for _ in range(141):
@@ -751,6 +826,15 @@ def run(app, game: Game) -> None:
     for _ in range(75):
         game.tick(Controls(ascend=True), 0.04)
     assert game.ride.phase == "air" and dragon.y <= game.ride.ceiling
+    dragon.position = (-39, 18, 110)
+    game.view.yaw = dragon.rotation_y = -90
+    for _ in range(20):
+        game.tick(Controls(forward=1), 0.04)
+    assert game.level is north and dragon.parent == north.world
+    game.view.yaw = dragon.rotation_y = 90
+    for _ in range(40):
+        game.tick(Controls(forward=1), 0.04)
+    assert game.level is game.city and dragon.parent == city
     dragon.position = (0, 18, 120)
     game.view.yaw = dragon.rotation_y = 0
     for _ in range(20):
