@@ -1,6 +1,6 @@
 """A marble citadel high above a cloud bank."""
 
-from game.world.strongholds import gate, tower
+from game.world.strongholds import gate, stepped_roof, tower
 
 POSTS = ((4, -6), (5, 2), (4, 10))
 BRIDGE = ("ccd9ed", "dfeefa")
@@ -76,8 +76,19 @@ def build(b, finish):
     gate(b, finish, 8, 7, 10, WHITE, ICE, "285898")
     b(0, 10, 13, 13, 1, 12, WHITE)
     b(0, 0, 18, 12, 11, 1, WHITE)
-    for i in range(6):
-        b(0, 11 + i, 13, 13 - 2 * i, 1, 12, BLUE)
+    stepped_roof(
+        b,
+        0,
+        11,
+        13,
+        13,
+        12,
+        courses=6,
+        rise=1,
+        thickness=1,
+        taper=(2, 0),
+        colors=(BLUE,),
+    )
     finish("roof")
     for i in range(-2, 3):
         b(i * 1.85, 1, 17.4, 0.92, 5 - abs(i), 0.16, ICE)

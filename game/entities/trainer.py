@@ -1,8 +1,8 @@
-from dataclasses import replace
-
-from game.entities.character import HERO, Character
+from game.entities.character import Character
 from game.entities.character.animations import shield_pose
 from game.entities.character.equipment import arm_sentry
+from game.entities.character.roster import ROYAL_SCALE
+from game.entities.character.style import PEOPLE
 from game.world.layout import ARENA_CENTER
 from game.world.terrain import ground
 
@@ -12,12 +12,12 @@ class MainTrainer(Character):
         x, z = ARENA_CENTER
         y = ground(x, z)
         super().__init__(
-            replace(HERO, hair_color="ffffff"),
+            PEOPLE["Daemon"],
             name="main_trainer",
             parent=parent,
             position=(x, y, z),
             rotation_y=180,
-            scale=1.22,
+            scale=ROYAL_SCALE["Daemon"],
         )
         arm_sentry(self, shield=True)
 

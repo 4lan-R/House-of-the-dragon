@@ -1,10 +1,10 @@
 """Royal portraits shared by the prologue and throne hall."""
 
-from game.entities.character import Appearance
+from game.entities.character.style import PEOPLE
 
 BRASS = "d6a356"
-KING = Appearance("edb488", "e6ddec", "443879", "swept", "dragon_dress", "a9afff")
-QUEEN = Appearance("edb488", "08080e", "050507", "ribbon", "royal_gown", "14141a")
+KING = PEOPLE["King"]
+QUEEN = PEOPLE["Queen"]
 
 
 def elder(b):

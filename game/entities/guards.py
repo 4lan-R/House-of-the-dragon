@@ -1,30 +1,23 @@
 """The two ranks flanking the castle approach."""
 
+from game.core.data import load_data
 from game.entities.character import Appearance, Character
 from game.entities.character.equipment import arm_sentry
 from game.world.terrain import ground
 
-HAIR = (
-    "18131f",
-    "d87432",
-    "663621",
-    "efc158",
-    "89344a",
-    "bc9363",
-    "464568",
-    "c04420",
-    "647787",
-    "eee6d5",
-)
-SKIN = ("edaf80", "ae6645", "f5c49c", "bc7954", "885034")
+GUARDS = load_data("characters/guards.json")
 
 
 def guard_style(index: int, outfit="army_uniform") -> Appearance:
+    def pick(field):
+        values = GUARDS[field]
+        return values[index % len(values)]
+
     return Appearance(
-        skin=SKIN[index % len(SKIN)],
-        hair_color=HAIR[index % len(HAIR)],
-        eye_color="000000",
-        hairstyle=("fringe", "knot", "swept")[index % 3],
+        skin=pick("skin"),
+        hair_color=pick("hair_color"),
+        eye_color=GUARDS["eye_color"],
+        hairstyle=pick("hairstyle"),
         outfit=outfit,
     )
 

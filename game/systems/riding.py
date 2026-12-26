@@ -6,6 +6,7 @@ from ursina import Vec3
 
 from game.systems.dragon_reactions import turn, update_bounds
 from game.systems.projectiles import clear_arrows
+from game.ui.location import update_location
 from game.world import dragon_pit, forest_trail, kings_landing, lower_ward
 from game.world.layout import LIMIT
 
@@ -236,7 +237,7 @@ class Riding:
             g.view.zoom = self.zoom
             g.motions[0].reset()
             g.set_target(None)
-            g.update_location(point)
+            update_location(g, point)
             g.view.follow(point, 0)
 
     def can_walk(self, x, z):

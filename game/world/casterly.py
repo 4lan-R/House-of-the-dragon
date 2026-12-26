@@ -1,6 +1,6 @@
 """Gilded terraces cut into an amber sea cliff."""
 
-from game.world.strongholds import fire, gate, tower
+from game.world.strongholds import fire, gate, staircase, stepped_roof, tower
 
 BRIDGE = ("d5a069", "ce925b")
 STONE = "dfae70"
@@ -54,9 +54,7 @@ def build(b, finish):
             fire(b, s * 3.5, 0, z)
             finish("brazier")
         # Jump up the paired staircases to the lookout terraces.
-        for i in range(5):
-            b(s * 9, 0, -5 + i * 2, 4, i + 0.88, 2, "ac6548")
-            b(s * 9, i + 0.88, -5 + i * 2, 4, 0.12, 2, GOLD)
+        staircase(b, s * 9, -5, 4, 5, "ac6548", GOLD, cap=0.12)
         b(s * 9, 0, 8, 6, 5, 8, STONE)
         b(s * 9, 5, 8, 6, 0.04, 8, GOLD)
         finish("wall_stairs")
@@ -64,8 +62,19 @@ def build(b, finish):
     gate(b, finish, 7, 6, 10, STONE, GOLD, RED)
     b(0, 10.4, 12, 12, 1, 12, "bc7546")
     b(0, 0, 18, 12, 11, 1, STONE)
-    for j in range(5):
-        b(0, 11.4 + j * 0.9, 12, 13 - j * 2, 0.91, 13 - j * 2, RED)
+    stepped_roof(
+        b,
+        0,
+        11.4,
+        12,
+        13,
+        13,
+        courses=5,
+        rise=0.9,
+        thickness=0.91,
+        taper=(2, 2),
+        colors=(RED,),
+    )
     finish("roof")
     for s in (-1, 1):
         b(s * 4, 0, 12, 1, 10.4, 1, GOLD)

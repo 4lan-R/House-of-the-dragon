@@ -2,19 +2,20 @@
 
 from random import Random
 
-from game.world import north_road
+from game.core.data import load_data
+from game.world import north_road, weather
 
-NAME = "Winterfell"
-UNIFORM = "northern_guard"
-LIMIT = 60
-SPAWN = (0, 0, -44)
-ATLAS = (416, 215)
-CAPTION = (202, 215)
-SKY = "d8e8f4"
-FOG = (20, 68)
-GUARD_POSTS = [
-    (s * x, z) for s in (-1, 1) for x, z in ((3.8, -17), (8, -7), (4, 4), (14, 14))
-]
+precipitation = weather.SNOW
+CONFIG = load_data("worlds/winterfell.json")
+NAME = CONFIG["NAME"]
+UNIFORM = CONFIG["UNIFORM"]
+LIMIT = CONFIG["LIMIT"]
+SPAWN = tuple(CONFIG["SPAWN"])
+ATLAS = tuple(CONFIG["ATLAS"])
+CAPTION = tuple(CONFIG["CAPTION"])
+SKY = CONFIG["SKY"]
+FOG = tuple(CONFIG["FOG"])
+GUARD_POSTS = tuple(map(tuple, CONFIG["GUARD_POSTS"]))
 SNOW = "edf7ff"
 SLATE = "35455b"
 STONE = "777f8d"
@@ -220,41 +221,5 @@ def chart(square, rect):
     rect(-2.5, -34, 2.5, -26, "#765347")
 
 
-class Weather:
-    """Loop small batches at different speeds, leaving covered interiors clear."""
-
-    def __init__(self, parent):
-        from ursina import Entity
-
-        from game.entities.character.mesh import voxel_mesh
-
-        rng = Random(52)
-        self.layers = []
-
-        def flakes(box):
-            for _ in range(165):
-                size = rng.uniform(0.025, 0.075)
-                box(
-                    rng.uniform(-16, 16),
-                    rng.uniform(0, 14),
-                    rng.uniform(-16, 16),
-                    size,
-                    size,
-                    size,
-                    "ffffff",
-                )
-
-        for i in range(3):
-            mesh = voxel_mesh(flakes)
-            self.layers.append(Entity(parent=parent, model=mesh, double_sided=True))
-        self.elapsed = 0
-
-    def tick(self, body, dt):
-        self.elapsed += dt
-        indoors = (abs(body.x) < 7 and 8 < body.z < 20) or (
-            abs(abs(body.x) - 15) < 4.5 and -13 < body.z < -1
-        )
-        for i, layer in enumerate(self.layers):
-            layer.enabled = not indoors
-            t = (self.elapsed * (1.2 + i * 0.35) + i * 4) % 14
-            layer.position = (body.x + t * 0.24, body.y + 3 - t, body.z)
+def sheltered(x, z):
+    return (abs(x) < 7 and 8 < z < 20) or (abs(abs(x) - 15) < 4.5 and -13 < z < -1)

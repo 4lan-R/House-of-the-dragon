@@ -148,9 +148,14 @@ Run `main.py --stats` with the project interpreter to show the frame rate.
 | --- | --- |
 | `main.py` | Command line and Ursina startup |
 | `game/core/` | Game lifecycle, input snapshots and tuning constants |
-| `game/entities/` | Knight model, movement, jumping and ember collection |
+| `game/entities/` | Character rigs, equipment, movement, dragons and collectibles |
 | `game/camera/` | Mouse look, zoom, obstacle detection and fading |
 | `game/world/` | Layout loading, terrain, vegetation, structures and mesh assembly |
+| `game/world/catalog.py` | Terrain builders, collision surfaces, world bounds, camera orientation and atmosphere |
+| `game/world/travel.py` | Paired exits and coordinate translations for walking and dragon riding |
+| `game/world/strongholds.py` | Shared towers, roofs, gates, stairs, piers and braziers |
+| `game/world/weather.py` | Snow and rain particles, drift and shelter handling |
+| `game/systems/dialogue.py` | Proximity selection, subtitle pages, training audio and timing |
 | `game/systems/collision.py` | Walking boundaries, ledges and solid objects |
 | `game/systems/combat.py` | Coordinates encounter updates and resets |
 | `game/systems/waves.py` | Soldier selection, pauses and sparring progression |
@@ -160,7 +165,10 @@ Run `main.py --stats` with the project interpreter to show the frame rate.
 | `game/entities/weapons.py` | Hero attacks, guarding, ammo and practice targets |
 | `game/entities/character/weapon_motion.py` | Hero weapon poses and sword trails |
 | `game/ui/` | Controls, health bars, score and subtitles |
-| `data/dialogue/training.json` | Speaker names and lines for each training scene |
+| `data/dialogue/` | Training scenes and court greetings |
+| `data/characters/` | Character appearances, guard palettes, court seating and proportions |
+| `data/worlds/realms.json` | Regional roads, atlas positions, land footprints, colors and castle builders |
+| `data/worlds/winterfell.json` | Northern spawn, atmosphere and guard posts |
 | `data/worlds/ember_isle.json` | Spawn, collectibles, castle layout, limits and random seeds |
 | `prototype.py` | Original standalone Pygame version |
 
@@ -176,7 +184,7 @@ NPC health bars show remaining health in red and recent damage in gold. An unblo
 Edit `game/core/settings.py` to tune health, stamina, damage, attack delays,
 ranges and movement speeds. Edit the speaker and line pairs in
 `data/dialogue/training.json` to change subtitles. Keep the scene keys in sync
-with the lesson outcomes in `damage.py` and the opening scene in `hud.py`.
+with the lesson outcomes in `damage.py` and the opening scene in `game/systems/dialogue.py`.
 
 ### Humanoid characters
 
@@ -196,8 +204,30 @@ scout = Character(replace(HERO, outfit="army_uniform", hairstyle="knot"))
 ```
 
 Use `style.py` for appearance options, `clothing.py` for outfits, and
-`guards.py` for the garrison's color choices and behavior. A visual rig alone
+`data/characters/guards.json` for garrison colors and hairstyles. A visual rig alone
 does not add movement controls, combat AI or a collision box.
+
+For a new court greeting, add the speaker to `data/characters/court.json` and
+use the same name in `data/dialogue/court.json`. Royal appearances come from
+`people.json`. For another group of NPCs, give each speaker a name, a line
+and a `distance(hero)` method. Use `Proximity.tick` to select the speaker
+and pass the result to `Hud.greeting` each frame, including frames with no speaker.
+
+### Adding a road destination
+
+1. Add a record in `data/worlds/realms.json`. The direction points away from
+   the city. The shift selects the road's Z offset. Check the road opening
+   against the fences and hills in `lower_ward.py`.
+2. Select a builder registered in `game/world/regions.py` or register a new
+   module with `landscape(block, rng)` and `build(block, finish)`. Local
+   coordinates follow the road, with positive Z pointing into the settlement.
+   The realm rotates geometry, guard posts and map footprints together.
+3. Set `POSTS` for custom guard locations or use the default patrols.
+   To enable precipitation, set the builder's `precipitation` to
+   `weather.RAIN` or `weather.SNOW`.
+4. Test both directions of travel and the fresh start from the atlas.
+   The Training Pit, Winterfell and King's Landing have custom layouts
+   registered in `game/world/catalog.py`.
 
 ### Checks
 

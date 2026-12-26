@@ -9,7 +9,8 @@ from panda3d.core import Filename
 from ursina import Entity, Text, Vec3, application, camera, color, destroy, scene
 
 from game.core.origins import Origins
-from game.entities.character import HERO, Appearance, Character
+from game.entities.character import HERO, Character
+from game.entities.character.style import PEOPLE
 from game.entities.royalty import BRASS, KING, QUEEN, crown, elder
 from game.entities.wyvern import Wyvern, part
 from game.entities.wyvern_style import BLACK, GOLD
@@ -87,11 +88,6 @@ def altar(b):
         b(side * 0.16, 0.76, 0.68, 0.19, 0.16, 0.17, BRASS)
 
 
-def royal(parent, x, hair, cut, outfit="dragon_dress", size=1):
-    style = Appearance("edb488", hair, "443879", cut, outfit, "a9afff")
-    return Character(style, parent=parent, x=x, scale=size)
-
-
 class Prologue:
     def __init__(self, game):
         self.game = game
@@ -105,7 +101,6 @@ class Prologue:
         sky, bond, court, heir, wedding, rival, childhood = self.groups
         self.origins = Origins(sky, bond, game.trainer.style, crown, elder)
         self.fog = scene.fog_density
-        silver = "e6ddec"
         part(court, throne)
         king = Character(KING, parent=court, x=0.63, scale=1.12)
         part(king, crown)
@@ -130,9 +125,9 @@ class Prologue:
             Character(
                 game.trainer.style, parent=wedding, x=0.55, scale=game.trainer.scale
             ),
-            royal(wedding, -0.55, silver, "knot"),
+            Character(PEOPLE["Rhaella"], parent=wedding, x=-0.55),
         ]
-        self.rival = royal(rival, 0.33, silver, "swept", "army_uniform")
+        self.rival = Character(PEOPLE["Aegon II"], parent=rival, x=0.33)
         self.gold = Wyvern(rival, (-0.83, 0, -3.45), 0.46, 1, GOLD)
         self.gold.rotation_y = 0
         self.black.reset_idle()

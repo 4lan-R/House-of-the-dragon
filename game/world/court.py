@@ -1,17 +1,15 @@
 """Seated court, viewed from the entrance along the red carpet."""
 
-from dataclasses import replace
-
 from game.entities.character.clothing import DRAGON, boots, royal_gown, sleeve
 from game.entities.character.face import draw_face
 from game.entities.character.hair import draw_hair
-from game.entities.character.style import HERO, Appearance
+from game.entities.character.roster import LORD_BUILDS, LORDS, ROYALS
 from game.entities.royalty import KING, QUEEN, crown, elder
 
 GOLD = "edba57"
 WOOD = "382332"
 BLACK = "100f18"
-SILVER = "e6ddec"
+
 
 # Front-facing pixel embroidery, shared by the robes and chair crests.
 SIGILS = {
@@ -74,66 +72,6 @@ SIGILS = {
 }
 
 
-def lord(skin, hair, eyes, cut):
-    return Appearance(skin, hair, eyes, cut, "linen")
-
-
-LORDS = (
-    (
-        "Lord Frost",
-        lord("ecc19c", BLACK, "000000", "swept"),
-        "ecf4ff",
-        "214d91",
-        "wolf",
-        True,
-    ),
-    (
-        "Lord Gilt",
-        lord("f1ba87", "f5bf44", "442612", "fringe"),
-        "bd102a",
-        GOLD,
-        "lion",
-        False,
-    ),
-    (
-        "Lord Vale",
-        lord("eeb98c", BLACK, "338aff", "knot"),
-        "132d62",
-        "d5f5ff",
-        "falcon",
-        False,
-    ),
-    (
-        "Leinor Bellyanor",
-        lord("633827", "fffafa", BLACK, "swept"),
-        "ffcb29",
-        "11495c",
-        "seahorse",
-        True,
-    ),
-    (
-        "Lord Hart",
-        lord("cc885e", "783720", "321c20", "fringe"),
-        "155543",
-        GOLD,
-        "stag",
-        False,
-    ),
-)
-ROYALS = (
-    ("Daemon", replace(HERO, hair_color="ffffff")),
-    (
-        "Rhaella",
-        Appearance("edb488", SILVER, "443879", "knot", "dragon_dress", "a9afff"),
-    ),
-    (
-        "Aegon II",
-        Appearance("edb488", SILVER, "443879", "swept", "army_uniform", "a9afff"),
-    ),
-    ("Aeron", None),
-)
-
-
 def emblem(box, symbol, y, z, width, tint):
     rows = SIGILS[symbol]
     pixel = width / len(rows[0])
@@ -166,16 +104,6 @@ def chair(box, cloth, trim, symbol):
         box(x, 0.98, 0.03, 0.17, 0.1, 1.02, GOLD)
     box(0, 2.29, -0.48, 1.16, 0.07, 0.24, GOLD)
     emblem(box, symbol, 2.04, -0.325, 0.34, trim)
-
-
-# Local shoulder width, height and depth. The court faces across the aisle.
-LORD_BUILDS = {
-    "wolf": (1.14, 1.42, 1.12),
-    "lion": (1.02, 0.94, 1.02),
-    "falcon": (0.94, 1.17, 0.99),
-    "seahorse": (1.49, 1.33, 1.32),
-    "stag": (1.30, 1.09, 1.13),
-}
 
 
 def portrait_head(box, style, beard):

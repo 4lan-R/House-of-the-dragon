@@ -12,14 +12,17 @@ from game.systems.court import Court
 from game.systems.dragon_school import DragonSchool
 from game.systems.waves import Encounter
 from game.ui.enemy_health import EnemyHealth
-from game.world import dragon_pit, forest_trail, kings_landing, north_road, winterfell
+from game.world import kings_landing
+from game.world.catalog import WORLDS
 from game.world.gate import Gate
 from game.world.regions import REGIONS
+from game.world.weather import Weather
 from game.world.world import build
 
 
 class Level:
     def __init__(self, district=None):
+        self.spec = spec = WORLDS[district]
         self.district = district
         self.region = district if district in REGIONS else None
         self.world, obstacles = build(district)
@@ -38,31 +41,19 @@ class Level:
             self.guards = castle_guard(self.world)
         self.trainer = None if district else MainTrainer(self.world)
         self.dummies = [item for item, _ in obstacles if item.name == "dummy"]
-        self.weather = None
-        if self.region:
-            surface, limit = district.ground, district.LIMIT
-            if district is winterfell:
-                limit = north_road.LIMIT
-            self.weather = district.Weather(self.world)
-        else:
-            surface = forest_trail.surface(district)
-            limit = (
-                int(
-                    max(
-                        abs(forest_trail.start(district)),
-                        abs(forest_trail.start(district) + forest_trail.LENGTH),
-                    )
-                )
-                + 1
-            )
-        self.school = None
-        if district is kings_landing:
-            limit = max(limit, dragon_pit.CENTERS[-1] + dragon_pit.RADIUS)
-            self.school = DragonSchool(self.world, obstacles)
+        surface, limit = spec.surface, spec.limit
+        self.weather = (
+            Weather(self.world, spec.precipitation, spec.shelter)
+            if spec.precipitation
+            else None
+        )
+        self.school = (
+            DragonSchool(self.world, obstacles) if district is kings_landing else None
+        )
         self.collisions = CollisionWorld(obstacles, surface=surface, limit=limit)
         if self.court:
             self.collisions.courtiers = self.court.people
-        if district is kings_landing:
+        if self.school:
             self.collisions.school = self.school
             self.gate = Gate(self.collisions.gate, district.GATE_SIGN, district.LIMIT)
             self.collisions.residents = residents(self.world)

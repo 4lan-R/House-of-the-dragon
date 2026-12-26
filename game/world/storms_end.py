@@ -1,10 +1,11 @@
 """A hollow granite drum on a rain-lashed headland."""
 
 from math import cos, sin, sqrt, tau
-from random import Random
 
+from game.world import weather
 from game.world.strongholds import fire
 
+precipitation = weather.RAIN
 BRIDGE = ("545e6a", "656f7c")
 DARK = "343d49"
 STONE = "55606a"
@@ -75,36 +76,3 @@ def build(b, finish):
     b(0, 0, 13, 12, 1.1, 2, DARK)
     b(0, 1.1, 13, 5, 3, 0.62, STONE)
     finish("dais")
-
-
-class Weather:
-    def __init__(self, world):
-        from ursina import Entity
-
-        from game.entities.character.mesh import voxel_mesh
-
-        rng = Random(401)
-
-        def rain(box):
-            for _ in range(460):
-                box(
-                    rng.uniform(-14, 14),
-                    rng.uniform(0, 20),
-                    rng.uniform(-14, 14),
-                    0.021,
-                    0.4,
-                    0.021,
-                    "a5bed1",
-                )
-
-        self.layers = [
-            Entity(parent=world, model=voxel_mesh(rain), double_sided=True)
-            for _ in range(2)
-        ]
-        self.elapsed = 0
-
-    def tick(self, body, dt):
-        self.elapsed += dt
-        for i, layer in enumerate(self.layers):
-            t = (self.elapsed * 16 + 10 * i) % 20
-            layer.position = (body.x + 0.18 * t, body.y - t, body.z)

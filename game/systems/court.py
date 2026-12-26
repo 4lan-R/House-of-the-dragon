@@ -1,19 +1,16 @@
 """Proximity greetings in the throne hall."""
 
-import json
 from math import hypot, pi, sin
-from pathlib import Path
 
 from ursina import Entity
 
+from game.core.data import load_data
 from game.entities.character.mesh import voxel_mesh
-from game.world.court import BLACK, LORD_BUILDS, seats, upper_body
+from game.entities.character.roster import LORD_BUILDS, ROYAL_SCALE
+from game.systems.dialogue import Proximity
+from game.world.court import BLACK, seats, upper_body
 
-LINES = json.loads(
-    (Path(__file__).resolve().parents[2] / "data/dialogue/court.json").read_text(
-        encoding="utf8"
-    )
-)
+LINES = load_data("dialogue/court.json")
 
 
 class Courtier(Entity):
@@ -25,7 +22,7 @@ class Courtier(Entity):
             x=side * 4.85,
             z=z,
             rotation_y=-90 * side,
-            scale=LORD_BUILDS.get(symbol, 1.22 if name == "Daemon" else 1.08),
+            scale=LORD_BUILDS.get(symbol, ROYAL_SCALE.get(name)),
         )
         self.standing_x = side * (4.85 - 0.94 * self.scale_z)
         self.clearance_radius = 0.85
@@ -79,42 +76,26 @@ class Courtier(Entity):
 class Court:
     def __init__(self, parent):
         self.people = [Courtier(parent, side, z, m) for side, z, m in seats() if m[1]]
-        self.reset()
+        self.greeting = Proximity(self.people)
+
+    @property
+    def active(self):
+        return self.greeting.active
 
     def reset(self):
-        self.active = None
-        self.elapsed = 0
+        self.greeting.reset()
         for person in self.people:
             person.pose(0)
 
     def tick(self, hero, dt):
-        nearest = (
-            min(self.people, key=lambda p: p.distance(hero))
-            if hero.y < 1.9 and abs(hero.x) < 5.4 and -5 < hero.z < 10
-            else None
-        )
-        if nearest and nearest.distance(hero) > 2.05:
-            nearest = None
-        if (
-            self.active
-            and self.active.distance(hero) < 2.55
-            and hero.y < 1.9
-            and (
-                not nearest or self.active.distance(hero) < nearest.distance(hero) + 0.3
-            )
-        ):
-            nearest = self.active
-        if nearest != self.active:
-            self.active = nearest
-            self.elapsed = 0
-        self.elapsed += dt
+        in_hall = hero.y < 1.9 and abs(hero.x) < 5.4 and -5 < hero.z < 10
+        speaker = self.greeting.tick(hero, dt, enabled=in_hall)
         for person in self.people:
             t = (
                 min(1, person.progress + dt / 0.72)
-                if person is nearest
+                if person is self.active
                 else max(0, person.progress - dt / 0.65)
             )
             if t != person.progress:
                 person.pose(t)
-        if nearest and self.elapsed > 0.38:
-            return nearest
+        return speaker

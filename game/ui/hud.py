@@ -1,19 +1,10 @@
-import json
 import re
-import textwrap
 from math import ceil
-from pathlib import Path
 
 from ursina import Entity, Text, camera, color
 
 from game.core.settings import GAME_TITLE, MAX_ARROWS, MAX_HEALTH, MAX_STAMINA
-
-DIALOGUE = json.loads(
-    (Path(__file__).resolve().parents[2] / "data/dialogue/training.json").read_text(
-        encoding="utf8"
-    )
-)
-
+from game.systems.dialogue import Dialogue
 
 HEART = ("0110110", "1111111", "1111111", "0111110", "0011100", "0001000")
 BOLT = ("00111", "01110", "11100", "11111", "00110", "01100", "01000")
@@ -78,7 +69,8 @@ class Meter:
 
 class Hud:
     def __init__(self, audio_mix):
-        self.audio_mix = audio_mix
+        self.playback = Dialogue(audio_mix)
+        self.shown = None
         plate = Entity(parent=camera.ui, position=(-0.847, 0.385, 0))
         tile(plate, 0.207, 0, 0, 0.414, 0.104, "#181422")
         tile(plate, 0.207, 0.051, -0.002, 0.414, 0.003, "#e1b66f")
@@ -141,73 +133,31 @@ class Hud:
             self.training.create_background(padding=(0.115, 0.032))
 
     def reset_dialogue(self):
-        self.audio_mix.stop_line()
-        self.subtitle.enabled = False
-        self.dialogue.y = -0.015
-        self.scene_key = None
-        self.lines = []
-        self.line_time = 0
+        self.playback.reset()
+        self.show_line(None)
 
-    def court_dialogue(self, person, dt):
-        if person is not self.scene_key:
-            self.reset_dialogue()
-            if person:
-                self.scene_key = person
-                self.speaker.text = person.name
-                rows = textwrap.wrap(person.line, 58)
-                self.lines = [
-                    "\n".join(rows[i : i + 2]) for i in range(0, len(rows), 2)
-                ]
-        if not person:
+    def show_line(self, line):
+        if line is self.shown:
             return
-        self.line_time -= dt
-        if self.line_time <= 0:
-            self.subtitle.enabled = bool(self.lines)
-            if self.lines:
-                self.dialogue.text = self.lines.pop(0)
-                self.dialogue.y = -0.033
-                for text in (self.speaker, self.dialogue):
-                    for path in text.text_nodes:
-                        node = path.node()
-                        node.setShadow(0.045, 0.045)
-                        node.setShadowColor(1, 0.97, 0.85, 1)
-                self.line_time = max(2.4, len(self.dialogue.text) / 16)
+        self.shown = line
+        self.subtitle.enabled = line is not None
+        if line is None:
+            return
+        self.speaker.text = line.speaker
+        self.dialogue.text = line.text
+        self.dialogue.y = -0.015 if line.audio else -0.033
+        if not line.audio:
+            for text in (self.speaker, self.dialogue):
+                for path in text.text_nodes:
+                    node = path.node()
+                    node.setShadow(0.045, 0.045)
+                    node.setShadowColor(1, 0.97, 0.85, 1)
+
+    def greeting(self, person, dt):
+        self.show_line(self.playback.greet(person, dt))
 
     def update_dialogue(self, combat, dt):
-        if not combat.player.health:
-            self.reset_dialogue()
-            return
-        scene = combat.encounter.lesson or (
-            "opening"
-            if combat.encounter.trainer and not combat.encounter.trainer.waiting
-            else None
-        )
-        if scene == "opening" and (
-            self.scene_key == "guard"
-            or (
-                self.scene_key == "opening"
-                and not self.lines
-                and self.line_time <= 0
-                and combat.encounter.trainer.guard > 0.65
-            )
-        ):
-            scene = "guard"
-        if scene != self.scene_key:
-            self.audio_mix.stop_line()
-            self.scene_key = scene
-            self.line_time = 0
-            self.lines = list(DIALOGUE[scene]) if scene else []
-        self.line_time -= dt
-        if self.line_time > 0:
-            return
-        self.subtitle.enabled = bool(self.lines)
-        if self.lines:
-            index = len(DIALOGUE[scene]) - len(self.lines)
-            self.speaker.text, self.dialogue.text = self.lines.pop(0)
-            duration = self.audio_mix.speak(f"{scene}-{index}")
-            self.line_time = max(2.7, duration + 0.05)
-        elif self.audio_mix.voice:
-            self.audio_mix.stop_line()
+        self.show_line(self.playback.training(combat, dt))
 
     def weapon(self, equipped: str, hits: int, ammo: int) -> None:
         if self.last_weapon != (equipped, hits, ammo):

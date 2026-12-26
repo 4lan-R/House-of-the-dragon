@@ -29,6 +29,10 @@ class Realm:
     castle: object
     LIMIT = 86
 
+    @property
+    def precipitation(self):
+        return getattr(self.castle, "precipitation", None)
+
     def xy(self, u, v):
         # Local +v follows the road from the capital. u is the traveler's right.
         a, b = self.direction
@@ -148,7 +152,3 @@ class Realm:
         x, z = self.xy(-3, -96 if city else -84)
         a, b = self.xy(3, -34 if city else 16)
         rect(ox + min(x, a), oz + min(z, b), ox + max(x, a), oz + max(z, b), "#dfb67b")
-
-    def Weather(self, world):
-        factory = getattr(self.castle, "Weather", None)
-        return factory(world) if factory else None

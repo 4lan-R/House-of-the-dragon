@@ -2,6 +2,8 @@ from dataclasses import dataclass
 
 from ursina import held_keys, mouse
 
+from game.core.settings import PARRY_WINDOW
+
 
 @dataclass(frozen=True)
 class Controls:
@@ -24,3 +26,80 @@ def read_controls() -> Controls:
         bool(held_keys["space"]),
         bool(held_keys["control"]),
     )
+
+
+def handle_input(game, key: str) -> None:
+    if game.prologue:
+        if key in ("escape", "space", "enter"):
+            game.prologue.finish()
+        return
+    if key in ("escape", "m"):
+        if game.menu.page and (key == "escape" or game.menu.page == "maps"):
+            game.menu.close()
+        else:
+            game.menu.show("maps" if key == "m" else "settings")
+        game.audio_mix.pause_line(bool(game.menu.page))
+        return
+    if game.menu.page:
+        if key == "z up":
+            game.weapons.guard_held = False
+        return
+    if key == "r":
+        game.reset()
+    elif game.ride and game.ride.active:
+        game.ride.input(game, key)
+    elif key == "e" and game.player.health and game.ride and game.ride.mount(game):
+        return
+    elif key == "c" and game.player.health and not game.weapons.swing:
+        game.player.evade_pending = True
+    elif (game.player.evade or game.player.evade_pending) and key in (
+        "space",
+        "x",
+        "z",
+    ):
+        return
+    elif key == "space":
+        game.player.jump()
+    elif key in ("1", "2", "h") and game.player.health:
+        if key == "h":
+            game.weapons.toggle_holster()
+        else:
+            game.weapons.equip(key)
+        game.view.aiming = game.weapons.bow.enabled
+        game.view.follow(game.player.body.position, 0)
+        game.hud.weapon(game.weapons.equipped, game.weapons.hits, game.weapons.ammo)
+    elif key == "x" and game.player.health:
+        game.weapons.attack(game.heading(), game.target)
+    elif key in ("z", "z up"):
+        if (
+            key == "z"
+            and game.weapons.sword.enabled
+            and not game.weapons.guard_held
+            and not game.weapons.swing
+        ):
+            game.weapons.parry_time = PARRY_WINDOW
+        game.weapons.guard_held = key == "z" and game.weapons.sword.enabled
+        if game.weapons.guard_held:
+            game.weapons.queued = False
+    elif key == "o" and game.player.health:
+        if game.target is not None:
+            game.set_target(None)
+        elif game.combat.encounter.active:
+            candidates = (
+                n for n in game.combat.actors if n.enabled and n.hp and not n.waiting
+            )
+            game.set_target(
+                min(
+                    candidates,
+                    key=lambda n: (n.position - game.player.body.position).length(),
+                    default=None,
+                )
+            )
+    elif key == "f" and game.player.health:
+        game.weapons.practice(game.view.yaw)
+    elif key == "e" and game.player.health and game.level.school:
+        game.level.school.command(game.player.body)
+    elif key == "e" and game.player.health and game.in_training_ground():
+        game.weapons.refill()
+    elif key in ("scroll up", "scroll down"):
+        game.view.scroll(1 if key == "scroll down" else -1)

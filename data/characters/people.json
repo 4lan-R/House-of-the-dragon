@@ -1,0 +1,50 @@
+{
+  "Aeron": {
+    "skin": "f2b78d",
+    "hair_color": "0c0b13",
+    "eye_color": "1752bd",
+    "hairstyle": "ribbon",
+    "outfit": "dragon_dress",
+    "eye_highlight": "49cfff"
+  },
+  "King": {
+    "skin": "edb488",
+    "hair_color": "e6ddec",
+    "eye_color": "443879",
+    "hairstyle": "swept",
+    "outfit": "dragon_dress",
+    "eye_highlight": "a9afff"
+  },
+  "Queen": {
+    "skin": "edb488",
+    "hair_color": "08080e",
+    "eye_color": "050507",
+    "hairstyle": "ribbon",
+    "outfit": "royal_gown",
+    "eye_highlight": "14141a"
+  },
+  "Daemon": {
+    "skin": "f2b78d",
+    "hair_color": "ffffff",
+    "eye_color": "1752bd",
+    "hairstyle": "ribbon",
+    "outfit": "dragon_dress",
+    "eye_highlight": "49cfff"
+  },
+  "Rhaella": {
+    "skin": "edb488",
+    "hair_color": "e6ddec",
+    "eye_color": "443879",
+    "hairstyle": "knot",
+    "outfit": "dragon_dress",
+    "eye_highlight": "a9afff"
+  },
+  "Aegon II": {
+    "skin": "edb488",
+    "hair_color": "e6ddec",
+    "eye_color": "443879",
+    "hairstyle": "swept",
+    "outfit": "army_uniform",
+    "eye_highlight": "a9afff"
+  }
+}

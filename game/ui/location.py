@@ -1,0 +1,75 @@
+"""Regional HUD labels and nearby road directions."""
+
+from math import cos, radians
+
+from game.world import (
+    dragon_pit,
+    forest_trail,
+    kings_landing,
+    lower_ward,
+    north_road,
+    winterfell,
+)
+from game.world.regions import ROUTES
+
+
+def update_location(game, position):
+    if game.level.region:
+        label = None
+        if game.level.region in ROUTES:
+            u, v = game.level.region.local(position.x, position.z)
+            if v < -25:
+                label = (
+                    game.level.region.NAME.upper()
+                    + "   /   RETURN ROAD TO KING'S LANDING"
+                )
+        if game.level.region is winterfell and position.z < -49:
+            if position.z > north_road.BEND + 6:
+                label = "WINTERFELL NORTH   /   KING'S LANDING SOUTH"
+            elif position.x > 7:
+                label = "WINTERFELL WEST   /   KING'S LANDING EAST"
+            else:
+                label = "WINTERFELL NORTH   /   KING'S LANDING EAST"
+        game.hud.location(label)
+        return
+    city = game.level.district
+    facing = cos(radians(game.view.yaw))
+    if city and dragon_pit.contains(position.x, position.z):
+        if game.hud.label.text != dragon_pit.NAME.upper():
+            game.hud.label.text = dragon_pit.NAME.upper()
+        game.hud.location(game.level.school.status(game.player.body))
+        return
+    if city:
+        outside = max(
+            abs(position.x), abs(position.z)
+        ) > lower_ward.WALL and not kings_landing.on_ramparts(position)
+        name = lower_ward.NAME if outside else kings_landing.NAME
+        if game.hud.label.text != name.upper():
+            game.hud.label.text = name.upper()
+
+    if city:
+        for route in ROUTES:
+            u, d = route.local(position.x, position.z - route.shift)
+            if abs(u) < 7 and d > 70:
+                direction = {90: "EAST", -90: "WEST", 180: "SOUTH"}[route.yaw]
+                game.hud.location(route.NAME.upper() + "   /   " + direction + " ROAD")
+                return
+    distance = position.z - forest_trail.start(city)
+    if city and abs(position.z - north_road.FORK) < 6 and position.x < 8:
+        game.hud.location(
+            "WINTERFELL WEST   /   TRAINING PIT NORTH"
+            if position.x > -9
+            else "WINTERFELL WEST   /   KING'S LANDING EAST"
+        )
+    elif -11 < distance < forest_trail.LENGTH + 9 and abs(position.x) < 13:
+        target = "TRAINING PIT" if facing >= 0 else "LOWER WARD"
+        game.hud.location("FOREST TRAIL   /   " + target)
+    elif city and position.x > 76 and abs(position.z) < 6:
+        game.hud.location("DRAGON PIT")
+    elif city:
+        dz = game.level.gate.z - position.z
+        target = lower_ward.NAME if dz > 0 else kings_landing.NAME
+        nearby = abs(position.x) < 6 and abs(dz) < 12 and dz * facing > 0
+        game.hud.location(target.upper() if nearby else None)
+    else:
+        game.hud.location("TRAINING PIT" if game.in_training_ground() else None)

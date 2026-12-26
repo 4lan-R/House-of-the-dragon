@@ -99,3 +99,31 @@ def pier(b, x, z, length):
         if not i % 3:
             for s in (-1, 1):
                 b(x + s * 1.92, -2, z + i, 0.32, 2.64, 0.32, "624435")
+
+
+def stepped_roof(b, x, y, z, width, depth, *, courses, rise, thickness, taper, colors):
+    """Stack pitched or hipped courses. One color per course, repeating."""
+    for i in range(courses):
+        b(
+            x,
+            y + i * rise,
+            z,
+            width - i * taper[0],
+            thickness,
+            depth - i * taper[1],
+            colors[i % len(colors)],
+        )
+
+
+def staircase(b, x, z, width, count, stone, trim, *, cap, direction=1, rails=None):
+    """Two-block treads and one-block rises for jump climbing."""
+    for i in range(count):
+        center = z + direction * 2 * i
+        step = i + 1
+        b(x, 0, center, width, step - cap, 2, stone)
+        b(x, step - cap, center, width, cap, 2, trim)
+        if rails:
+            for side in (-1, 1):
+                post = x + side * round(width / 2 - 0.15, 6)
+                b(post, step, center, 0.3, 0.42, 2, rails[0])
+                b(post, step + 0.42, center, 0.32, 0.10, 2, rails[1])

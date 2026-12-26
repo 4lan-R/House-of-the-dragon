@@ -4,6 +4,7 @@ from random import Random
 
 from game.world.court import court, monarchs
 from game.world.gate import gatehouse
+from game.world.strongholds import staircase
 
 GATE_SIGN = 1
 WALL_HEIGHT = 6
@@ -298,12 +299,16 @@ def ramparts(b, finish):
     finish("city_wall")
 
     # Five broad treads, then the sixth rise onto the wall itself.
-    for step in range(1, WALL_HEIGHT):
-        z = -49.5 - 2 * step
-        b(STAIR_X, 0, z, 3.6, step - 0.18, 2, STONE)
-        b(STAIR_X, step - 0.18, z, 3.6, 0.18, 2, TRIM)
-        for side in (-1, 1):
-            x = STAIR_X + side * 1.65
-            b(x, step, z, 0.3, 0.42, 2, DARK)
-            b(x, step + 0.42, z, 0.32, 0.10, 2, GOLD)
+    staircase(
+        b,
+        STAIR_X,
+        -51.5,
+        3.6,
+        WALL_HEIGHT - 1,
+        STONE,
+        TRIM,
+        cap=0.18,
+        direction=-1,
+        rails=(DARK, GOLD),
+    )
     finish("wall_stairs")

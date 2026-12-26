@@ -1,11 +1,11 @@
-from math import atan2, cos, degrees, radians
+from math import atan2, degrees
 
 from ursina import Entity, color, scene, time, window
 
 from game.core.audio import WorldAudio
-from game.core.input import Controls, read_controls
+from game.core.input import Controls, handle_input, read_controls
 from game.core.level import Level
-from game.core.settings import MAX_DT, PARRY_WINDOW
+from game.core.settings import MAX_DT
 from game.entities.character.defeat import Defeat
 from game.entities.character.dragon_defeat import DragonDefeat
 from game.entities.embers import Embers
@@ -15,19 +15,16 @@ from game.systems.projectiles import clear_arrows
 from game.systems.riding import Riding
 from game.ui.enemy_health import update_bars
 from game.ui.hud import Hud
+from game.ui.location import update_location
 from game.ui.menu import PauseMenu
 from game.ui.minimap import Minimap
 from game.world import (
     dragon_pit,
-    forest_trail,
     kings_landing,
-    lower_ward,
-    north_road,
-    winterfell,
 )
 from game.world.layout import ARENA_CENTER
-from game.world.regions import ROUTES, crossing
 from game.world.terrain import ground
+from game.world.travel import crossing
 
 
 class Game(Entity):
@@ -36,9 +33,8 @@ class Game(Entity):
     def __init__(self):
         super().__init__()
         self.prologue = None
-        self.pit = Level()
-        self.city = None
         self.regions = {}
+        self.pit = self.get_level(None)
         self.ride = None
         self.player = Player(self.pit.collisions)
         self.audio_mix = WorldAudio(self.player.body)
@@ -93,39 +89,22 @@ class Game(Entity):
         self.health_bars = level.bars
         self.motions = level.motions
         self.view = level.view
-        window.color = color.hex("#" + (level.region.SKY if level.region else "ffdfbc"))
+        window.color = color.hex("#" + level.spec.sky)
         scene.fog_color = window.color
-        scene.fog_density = (
-            level.region.FOG
-            if level.region
-            else ((39, 85) if level.district else (23, 62))
-        )
+        scene.fog_density = level.spec.fog
         if not walking:
             self.reset()
 
     def cross_trail(self, traveler):
-        district = self.level.district
-        north = district is winterfell
-        road = crossing(self.level.region, traveler.x, traveler.z) if district else None
-        if road:
-            region, dx, dz = road
-            destination = region or kings_landing
-        elif district in (kings_landing, winterfell) and north_road.crossing(
-            traveler.x, traveler.z, north
-        ):
-            destination = kings_landing if north else winterfell
-            sign = -1 if north else 1
-            dx, dz = sign * north_road.WEST, -sign * north_road.OFFSET
-        elif not self.level.region and forest_trail.change_map(district, traveler.z):
-            destination = None if district else kings_landing
-            dx, dz = 0, -forest_trail.OFFSET if district else forest_trail.OFFSET
-        else:
+        link = crossing(self.level.district, traveler.x, traveler.z)
+        if link is None:
             return False
+        destination = link.destination
         # Both landscapes render the overlap. Keep resources and camera heading.
         previous = self.view
         self.activate(self.get_level(destination), walking=True)
         body = self.player.body
-        body.position = (traveler.x + dx, traveler.y, traveler.z + dz)
+        body.position = (traveler.x + link.dx, traveler.y, traveler.z + link.dz)
         self.motions[0].previous = body.position
         self.view.yaw, self.view.pitch = previous.yaw, previous.pitch
         self.view.zoom, self.view.distance = previous.zoom, previous.distance
@@ -140,13 +119,11 @@ class Game(Entity):
         self.minimap.refresh(self.level, body)
         return True
 
+    @property
+    def city(self):
+        return self.regions.get(kings_landing)
+
     def get_level(self, region):
-        if region is None:
-            return self.pit
-        if region is kings_landing:
-            if self.city is None:
-                self.city = Level(region)
-            return self.city
         if region not in self.regions:
             self.regions[region] = Level(region)
         return self.regions[region]
@@ -184,8 +161,7 @@ class Game(Entity):
         if self.level.district:
             self.hud.label.text = self.level.district.NAME.upper()
             self.view.pitch = 2
-            if self.level.region in ROUTES:
-                self.player.body.rotation_y = self.view.yaw = self.level.region.yaw
+            self.player.body.rotation_y = self.view.yaw = self.level.spec.yaw
         else:
             self.hud.score(0, len(self.embers.items))
         self.hud.vitals(self.player.health, self.player.stamina)
@@ -200,7 +176,7 @@ class Game(Entity):
         self.player.body.rotation_y = self.view.yaw = 90
         self.view.pitch = 6
         self.motions[0].reset()
-        self.update_location(self.player.body.position)
+        update_location(self, self.player.body.position)
         self.minimap.refresh(self.level, self.player.body)
         self.view.follow(self.player.body.position, 0)
 
@@ -218,82 +194,7 @@ class Game(Entity):
         self.view.follow(self.player.body.position, 0)
 
     def input(self, key: str) -> None:
-        if self.prologue:
-            if key in ("escape", "space", "enter"):
-                self.prologue.finish()
-            return
-        if key in ("escape", "m"):
-            if self.menu.page and (key == "escape" or self.menu.page == "maps"):
-                self.menu.close()
-            else:
-                self.menu.show("maps" if key == "m" else "settings")
-            self.audio_mix.pause_line(bool(self.menu.page))
-            return
-        if self.menu.page:
-            if key == "z up":
-                self.weapons.guard_held = False
-            return
-        if key == "r":
-            self.reset()
-        elif self.ride and self.ride.active:
-            self.ride.input(self, key)
-        elif key == "e" and self.player.health and self.ride and self.ride.mount(self):
-            return
-        elif key == "c" and self.player.health and not self.weapons.swing:
-            self.player.evade_pending = True
-        elif (self.player.evade or self.player.evade_pending) and key in (
-            "space",
-            "x",
-            "z",
-        ):
-            return
-        elif key == "space":
-            self.player.jump()
-        elif key in ("1", "2", "h") and self.player.health:
-            if key == "h":
-                self.weapons.toggle_holster()
-            else:
-                self.weapons.equip(key)
-            self.view.aiming = self.weapons.bow.enabled
-            self.view.follow(self.player.body.position, 0)
-            self.hud.weapon(self.weapons.equipped, self.weapons.hits, self.weapons.ammo)
-        elif key == "x" and self.player.health:
-            self.weapons.attack(self.heading(), self.target)
-        elif key in ("z", "z up"):
-            if (
-                key == "z"
-                and self.weapons.sword.enabled
-                and not self.weapons.guard_held
-                and not self.weapons.swing
-            ):
-                self.weapons.parry_time = PARRY_WINDOW
-            self.weapons.guard_held = key == "z" and self.weapons.sword.enabled
-            if self.weapons.guard_held:
-                self.weapons.queued = False
-        elif key == "o" and self.player.health:
-            if self.target is not None:
-                self.set_target(None)
-            elif self.combat.encounter.active:
-                candidates = (
-                    n
-                    for n in self.combat.actors
-                    if n.enabled and n.hp and not n.waiting
-                )
-                self.set_target(
-                    min(
-                        candidates,
-                        key=lambda n: (n.position - self.player.body.position).length(),
-                        default=None,
-                    )
-                )
-        elif key == "f" and self.player.health:
-            self.weapons.practice(self.view.yaw)
-        elif key == "e" and self.player.health and self.level.school:
-            self.level.school.command(self.player.body)
-        elif key == "e" and self.player.health and self.in_training_ground():
-            self.weapons.refill()
-        elif key in ("scroll up", "scroll down"):
-            self.view.scroll(1 if key == "scroll down" else -1)
+        handle_input(self, key)
 
     def set_target(self, target):
         self.target = target
@@ -393,7 +294,7 @@ class Game(Entity):
             self.set_target(None)
         if self.level.court and self.player.health:
             speaker = self.level.court.tick(self.player.body, dt)
-            self.hud.court_dialogue(speaker, dt)
+            self.hud.greeting(speaker, dt)
         else:
             self.hud.update_dialogue(self.combat, dt)
         label = self.combat.encounter.wave_label
@@ -429,7 +330,7 @@ class Game(Entity):
         if self.target is not None:
             self.view.track(self.heading(), self.target.position - position, dt)
             self.hud.reticle.enabled = False
-        self.update_location(position)
+        update_location(self, position)
         if not self.level.district and self.embers.tick(position, dt):
             self.hud.score(self.embers.count, len(self.embers.items))
         school = self.level.school
@@ -462,66 +363,3 @@ class Game(Entity):
             )
         self.minimap.refresh(self.level, self.player.body, dt)
         update_bars(self.health_bars, dt)
-
-    def update_location(self, position):
-        if self.level.region:
-            label = None
-            if self.level.region in ROUTES:
-                u, v = self.level.region.local(position.x, position.z)
-                if v < -25:
-                    label = (
-                        self.level.region.NAME.upper()
-                        + "   /   RETURN ROAD TO KING'S LANDING"
-                    )
-            if self.level.region is winterfell and position.z < -49:
-                if position.z > north_road.BEND + 6:
-                    label = "WINTERFELL NORTH   /   KING'S LANDING SOUTH"
-                elif position.x > 7:
-                    label = "WINTERFELL WEST   /   KING'S LANDING EAST"
-                else:
-                    label = "WINTERFELL NORTH   /   KING'S LANDING EAST"
-            self.hud.location(label)
-            return
-        city = self.level.district
-        facing = cos(radians(self.view.yaw))
-        if city and dragon_pit.contains(position.x, position.z):
-            if self.hud.label.text != dragon_pit.NAME.upper():
-                self.hud.label.text = dragon_pit.NAME.upper()
-            self.hud.location(self.level.school.status(self.player.body))
-            return
-        if city:
-            outside = max(
-                abs(position.x), abs(position.z)
-            ) > lower_ward.WALL and not kings_landing.on_ramparts(position)
-            name = lower_ward.NAME if outside else kings_landing.NAME
-            if self.hud.label.text != name.upper():
-                self.hud.label.text = name.upper()
-
-        if city:
-            for route in ROUTES:
-                u, d = route.local(position.x, position.z - route.shift)
-                if abs(u) < 7 and d > 70:
-                    direction = {90: "EAST", -90: "WEST", 180: "SOUTH"}[route.yaw]
-                    self.hud.location(
-                        route.NAME.upper() + "   /   " + direction + " ROAD"
-                    )
-                    return
-        distance = position.z - forest_trail.start(city)
-        if city and abs(position.z - north_road.FORK) < 6 and position.x < 8:
-            self.hud.location(
-                "WINTERFELL WEST   /   TRAINING PIT NORTH"
-                if position.x > -9
-                else "WINTERFELL WEST   /   KING'S LANDING EAST"
-            )
-        elif -11 < distance < forest_trail.LENGTH + 9 and abs(position.x) < 13:
-            target = "TRAINING PIT" if facing >= 0 else "LOWER WARD"
-            self.hud.location("FOREST TRAIL   /   " + target)
-        elif city and position.x > 76 and abs(position.z) < 6:
-            self.hud.location("DRAGON PIT")
-        elif city:
-            dz = self.level.gate.z - position.z
-            target = lower_ward.NAME if dz > 0 else kings_landing.NAME
-            nearby = abs(position.x) < 6 and abs(dz) < 12 and dz * facing > 0
-            self.hud.location(target.upper() if nearby else None)
-        else:
-            self.hud.location("TRAINING PIT" if self.in_training_ground() else None)

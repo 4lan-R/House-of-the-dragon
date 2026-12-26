@@ -1,6 +1,6 @@
 """A teal-roofed island port with two moored warships."""
 
-from game.world.strongholds import disk, gate, pier, tower
+from game.world.strongholds import disk, gate, pier, stepped_roof, tower
 
 TEAL = "107b82"
 GOLD = "ffcb50"
@@ -93,6 +93,17 @@ def build(b, finish):
         b(s * 9, 0, 11, 1, 8, 13, STONE)
         finish("wall")
     b(0, 0, 17, 18, 8, 1, STONE)
-    for i in range(7):
-        b(0, 8 + i * 0.66, 11, 22 - i * 1.6, 0.67, 16 - 2 * i, TEAL if i % 3 else GOLD)
+    stepped_roof(
+        b,
+        0,
+        8,
+        11,
+        22,
+        16,
+        courses=7,
+        rise=0.66,
+        thickness=0.67,
+        taper=(1.6, 2),
+        colors=(GOLD, TEAL, TEAL),
+    )
     finish("roof")

@@ -382,12 +382,15 @@ def run(app, game: Game) -> None:
         assert world.walkable(player.x, player.z, player.y)
         for _ in range(20):
             speaker = court.tick(player, 0.04)
-            game.hud.court_dialogue(speaker, 0.04)
+            game.hud.greeting(speaker, 0.04)
         assert speaker is person and person.progress == 1
         assert game.hud.subtitle.enabled and game.hud.speaker.text == person.name
         assert (
             " ".join(
-                [*game.hud.dialogue.text.split(), *" ".join(game.hud.lines).split()]
+                [
+                    *game.hud.dialogue.text.split(),
+                    *" ".join(line.text for line in game.hud.playback.pending).split(),
+                ]
             )
             == person.line
         )
@@ -406,7 +409,7 @@ def run(app, game: Game) -> None:
     )
     player.position = (2.4, 0, court.people[-1].z - 2.4)
     for _ in range(20):
-        game.hud.court_dialogue(court.tick(player, 0.04), 0.04)
+        game.hud.greeting(court.tick(player, 0.04), 0.04)
     assert not game.hud.subtitle.enabled and all(p.progress == 0 for p in court.people)
     game.input("r")
     check_patrol(game)

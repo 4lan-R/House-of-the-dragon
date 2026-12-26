@@ -1,0 +1,126 @@
+{
+  "lords": [
+    {
+      "name": "Lord Frost",
+      "appearance": {
+        "skin": "ecc19c",
+        "hair_color": "100f18",
+        "eye_color": "000000",
+        "hairstyle": "swept",
+        "outfit": "linen",
+        "eye_highlight": null
+      },
+      "cloth": "ecf4ff",
+      "trim": "214d91",
+      "symbol": "wolf",
+      "beard": true,
+      "build": [
+        1.14,
+        1.42,
+        1.12
+      ]
+    },
+    {
+      "name": "Lord Gilt",
+      "appearance": {
+        "skin": "f1ba87",
+        "hair_color": "f5bf44",
+        "eye_color": "442612",
+        "hairstyle": "fringe",
+        "outfit": "linen",
+        "eye_highlight": null
+      },
+      "cloth": "bd102a",
+      "trim": "edba57",
+      "symbol": "lion",
+      "beard": false,
+      "build": [
+        1.02,
+        0.94,
+        1.02
+      ]
+    },
+    {
+      "name": "Lord Vale",
+      "appearance": {
+        "skin": "eeb98c",
+        "hair_color": "100f18",
+        "eye_color": "338aff",
+        "hairstyle": "knot",
+        "outfit": "linen",
+        "eye_highlight": null
+      },
+      "cloth": "132d62",
+      "trim": "d5f5ff",
+      "symbol": "falcon",
+      "beard": false,
+      "build": [
+        0.94,
+        1.17,
+        0.99
+      ]
+    },
+    {
+      "name": "Leinor Bellyanor",
+      "appearance": {
+        "skin": "633827",
+        "hair_color": "fffafa",
+        "eye_color": "100f18",
+        "hairstyle": "swept",
+        "outfit": "linen",
+        "eye_highlight": null
+      },
+      "cloth": "ffcb29",
+      "trim": "11495c",
+      "symbol": "seahorse",
+      "beard": true,
+      "build": [
+        1.49,
+        1.33,
+        1.32
+      ]
+    },
+    {
+      "name": "Lord Hart",
+      "appearance": {
+        "skin": "cc885e",
+        "hair_color": "783720",
+        "eye_color": "321c20",
+        "hairstyle": "fringe",
+        "outfit": "linen",
+        "eye_highlight": null
+      },
+      "cloth": "155543",
+      "trim": "edba57",
+      "symbol": "stag",
+      "beard": false,
+      "build": [
+        1.3,
+        1.09,
+        1.13
+      ]
+    }
+  ],
+  "royals": [
+    {
+      "name": "Daemon",
+      "seated": true,
+      "scale": 1.22
+    },
+    {
+      "name": "Rhaella",
+      "seated": true,
+      "scale": 1.08
+    },
+    {
+      "name": "Aegon II",
+      "seated": true,
+      "scale": 1.08
+    },
+    {
+      "name": "Aeron",
+      "seated": false,
+      "scale": 1.08
+    }
+  ]
+}
