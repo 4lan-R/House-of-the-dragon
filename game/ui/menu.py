@@ -19,6 +19,10 @@ CONTROLS = (
     ("Wheel", "Zoom", "E", "Refill / Train"),
     ("Esc", "Pause / Resume", "F", "Guard drill"),
     ("M", "Maps", "R", "Restart"),
+    ("E", "Mount / Dismount", "F", "Land"),
+    ("Space", "Take off / Rise", "Ctrl", "Descend"),
+    ("W / S", "Walk / Fly / Brake", "A / D", "Turn / Bank"),
+    ("Mouse", "Steer dragon", "Shift", "Boost"),
 )
 
 
@@ -99,7 +103,7 @@ class PauseMenu:
         panel(self.settings, 0.17, 0.265, 0.8, 0.002, "#574655", -0.012)
         label(self.settings, "Controls", -0.23, 0.198, 1.62)
         for i, (key, action, other, second) in enumerate(CONTROLS):
-            y = 0.102 - i * 0.066
+            y = 0.122 - i * 0.046
             for x, k, a in ((-0.23, key, action), (0.19, other, second)):
                 panel(self.settings, x + 0.058, y, 0.116, 0.043, "#393344", -0.01)
                 label(self.settings, k, x + 0.058, y, 0.85, GOLD, True)

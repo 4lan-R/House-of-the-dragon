@@ -5,6 +5,7 @@ from math import atan2, degrees, hypot, pi, sin
 
 from ursina import Entity, Vec3
 
+from game.core.audio import play
 from game.entities.character import Character
 from game.entities.character.equipment import block
 from game.entities.guards import guard_style
@@ -82,6 +83,7 @@ class DragonSchool:
                 self.keepers.append(keeper)
                 obstacles.append((keeper, keeper.hitbox))
         self.player_dragon = next(d for d in self.dragons if d.style is BLACK)
+        self.player_dragon.away = False
         self.greeting = Greeting(self.player_dragon, self.keepers[0])
         self.rages = {}
         self.reserves = {}
@@ -138,7 +140,9 @@ class DragonSchool:
     def nearby(self, body):
         distances = [
             hypot(body.x - k.x, body.z - k.z)
-            if k.enabled and k.target not in self.rages
+            if k.enabled
+            and k.target not in self.rages
+            and not getattr(k.target, "away", False)
             else float("inf")
             for k in self.keepers
         ]
@@ -156,6 +160,7 @@ class DragonSchool:
             return
         keeper = next(k for k in self.keepers if k.target is dragon)
         self.calmed.discard(dragon)
+        play("roar", dragon.position, rate=0.88)
         self.rages[dragon] = Rampage(
             dragon, keeper, self.reserves[dragon], escaped=escaped
         )
@@ -216,6 +221,7 @@ class DragonSchool:
         if attacker is None:
             self.threat = None
         elif not self.threat or self.threat.dragon is not attacker:
+            play("roar", attacker.position, rate=1.33 - 0.45 * attacker.scale_x)
             self.threat = Threat(attacker)
             if self.cue is not None:
                 self.keepers[self.cue].signal(0)
@@ -239,6 +245,8 @@ class DragonSchool:
         target = self.keepers[self.cue].target if self.cue is not None else None
         progress = max(0, (self.elapsed - 0.65) / (DURATION - 0.65))
         for i, dragon in enumerate(self.dragons):
+            if dragon is self.player_dragon and dragon.away:
+                continue
             drill = self.cue % len(CUES) if dragon is target else None
             hostile = self.threat and self.threat.dragon is dragon
             if (

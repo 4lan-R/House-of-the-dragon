@@ -76,7 +76,8 @@ class Meter:
 
 
 class Hud:
-    def __init__(self):
+    def __init__(self, audio_mix):
+        self.audio_mix = audio_mix
         plate = Entity(parent=camera.ui, position=(-0.847, 0.385, 0))
         tile(plate, 0.207, 0, 0, 0.414, 0.104, "#181422")
         tile(plate, 0.207, 0.051, -0.002, 0.414, 0.003, "#e1b66f")
@@ -139,6 +140,7 @@ class Hud:
             self.training.create_background(padding=(0.115, 0.032))
 
     def reset_dialogue(self):
+        self.audio_mix.stop_line()
         self.subtitle.enabled = False
         self.scene_key = None
         self.lines = []
@@ -153,7 +155,18 @@ class Hud:
             if combat.encounter.trainer and not combat.encounter.trainer.waiting
             else None
         )
+        if scene == "opening" and (
+            self.scene_key == "guard"
+            or (
+                self.scene_key == "opening"
+                and not self.lines
+                and self.line_time <= 0
+                and combat.encounter.trainer.guard > 0.65
+            )
+        ):
+            scene = "guard"
         if scene != self.scene_key:
+            self.audio_mix.stop_line()
             self.scene_key = scene
             self.line_time = 0
             self.lines = list(DIALOGUE[scene]) if scene else []
@@ -162,8 +175,12 @@ class Hud:
             return
         self.subtitle.enabled = bool(self.lines)
         if self.lines:
+            index = len(DIALOGUE[scene]) - len(self.lines)
             self.speaker.text, self.dialogue.text = self.lines.pop(0)
-            self.line_time = 2.7
+            duration = self.audio_mix.speak(f"{scene}-{index}")
+            self.line_time = max(2.7, duration + 0.05)
+        elif self.audio_mix.voice:
+            self.audio_mix.stop_line()
 
     def weapon(self, bow: bool, hits: int, ammo: int) -> None:
         if self.last_weapon != (bow, hits, ammo):

@@ -5,10 +5,12 @@ from math import hypot
 from ursina import Entity, destroy
 
 from game.core import settings as cfg
+from game.core.audio import play
 from game.entities.character.equipment import block
 
 
 def launch_arrow(origin, aim):
+    play("bow", origin)
     arrow = Entity(position=origin)
     block(arrow, (0, 0, -0.26), (0.038, 0.038, 0.52), "#8d502b")
     block(arrow, (0, 0, 0), (0.085, 0.085, 0.15), "#e8faff")
@@ -37,7 +39,10 @@ def clear_arrows(arrows):
 def advance_hostile(arrows, player, damage, dt):
     for arrow in arrows.copy():
         for point in samples(arrow, dt * cfg.ENEMY_ARROW_SPEED, 0.09):
-            if arrow.remaining <= 0 or player.collisions.projectile_blocked(*point):
+            if arrow.remaining <= 0:
+                break
+            if player.collisions.projectile_blocked(*point):
+                play("impact", point)
                 break
             delta = point - player.body.position
             if 0 <= delta.y <= 1.78 and hypot(delta.x, delta.z) <= 0.46:
@@ -56,7 +61,10 @@ def advance_friendly(arrows, world, target_at, strike, dt):
             if target:
                 strike(target)
                 break
-            if arrow.remaining <= 0 or world.projectile_blocked(*point):
+            if arrow.remaining <= 0:
+                break
+            if world.projectile_blocked(*point):
+                play("impact", point)
                 break
         else:
             continue

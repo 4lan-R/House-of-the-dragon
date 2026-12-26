@@ -5,6 +5,7 @@ from math import ceil, cos, hypot, sin, tau
 from ursina import Entity, Vec3, color, destroy
 
 from game.core import settings as cfg
+from game.core.audio import play
 from game.entities.character.animations import sword_pose
 from game.entities.character.defeat import Defeat
 from game.systems.collision import update_hitbox
@@ -111,9 +112,17 @@ class Damage:
         if not self.encounter.engage(npc):
             return False
         sparring = npc is self.encounter.trainer
+        if sparring and npc.defend(self.player.body.position):
+            play("block", npc.position, rate=0.9)
+            self.splash(npc.shield.world_position, blocked=True)
+            return False
         npc.hp = max(1 if sparring else 0, npc.hp - amount)
         self.splash(npc.position + Vec3(0, 1.1, 0), blocked=sparring)
         if sparring:
+            if melee and not npc.attack_time:
+                self.push(npc, npc.position - self.player.body.position, 0.27)
+                npc.exposed = 0
+                npc.delay = 0.48
             self.encounter.tags += 1
             if self.encounter.tags >= cfg.SPARRING_HITS:
                 self.encounter.finish_lesson("four_hits")
@@ -137,15 +146,24 @@ class Damage:
         hero = self.player.body
         incoming = Vec3(source.x, 0, source.z).normalized()
         blocked = self.weapons.try_block(incoming)
-        if not blocked:
+        if blocked:
+            if sparring:
+                trainer = self.encounter.trainer
+                trainer.exposed = 1.12
+                self.push(trainer, incoming, 0.22)
+            play("block", rate=1.18 if ranged else 1)
+        else:
             if self.grace > 0:
                 return
+            play("impact", rate=1.1 if ranged else 0.8)
             if sparring and damage >= self.player.health:
                 self.encounter.finish_lesson("pulled_blow")
             else:
                 self.player.health = max(0, self.player.health - damage)
                 self.grace = cfg.HIT_GRACE
-                if not sparring:
+                if sparring:
+                    self.push(hero, -incoming, 0.34)
+                else:
                     self.push(
                         hero,
                         -incoming,

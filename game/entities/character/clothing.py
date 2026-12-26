@@ -42,6 +42,35 @@ def dragon_dress(box):
         box(side * 0.26, 0.427, -0.256, 0.045, 0.27, 0.04, "393747")
 
 
+def royal_gown(box):
+    velvet, silk, gold = "103948", "167283", "efbf64"
+    box(0, 0.86, 0, 0.55, 0.5, 0.4, velvet)
+    for i in range(6):
+        y = 0.6 - 0.1 * i
+        depth = 0.43 + 0.046 * i
+        box(0, y, 0, 0.59 + 0.072 * i, 0.105, depth, velvet)
+        box(0, y, depth / 2, 0.16 + 0.048 * i, 0.102, 0.018, silk)
+        for side in (-1, 1):
+            box(side * (0.09 + 0.024 * i), y, depth / 2, 0.024, 0.103, 0.029, gold)
+    box(0, 0.063, 0, 0.962, 0.047, 0.68, gold)
+    box(0, 0.68, 0, 0.6, 0.06, 0.45, gold)
+    box(0, 0.68, 0.24, 0.1, 0.085, 0.035, "b72644")
+    for side in (-1, 1):
+        box(side * 0.26, 1.06, 0, 0.17, 0.11, 0.45, silk)
+        for i in range(4):
+            box(
+                side * (0.21 - 0.055 * i),
+                1.065 - 0.034 * i,
+                0.228,
+                0.065,
+                0.044,
+                0.024,
+                gold,
+            )
+    box(0, 0.922, 0.23, 0.117, 0.14, 0.034, gold)
+    box(0, 0.922, 0.25, 0.074, 0.086, 0.025, "49ded3")
+
+
 def army_uniform(box):
     red, black, trim = "da2134", "16151e", "ffb950"
     # Black cuirass, red surcoat and rank chevrons.
@@ -74,13 +103,22 @@ def tunic(box, tint):
     box(0, 1.06, 0.01, 0.36, 0.12, 0.44, "e1c39b")
 
 
-OUTFITS = {"dragon_dress": dragon_dress, "army_uniform": army_uniform}
+OUTFITS = {
+    "royal_gown": royal_gown,
+    "dragon_dress": dragon_dress,
+    "army_uniform": army_uniform,
+}
 for name, tint in CLOTH.items():
     OUTFITS[name] = lambda box, tint=tint: tunic(box, tint)
 
 
 def sleeve(box, outfit, skin):
-    if outfit in CLOTH:
+    if outfit == "royal_gown":
+        box(0, -0.16, 0, 0.18, 0.4, 0.34, "103948")
+        box(0, 0, 0, 0.22, 0.17, 0.4, "167283")
+        for y in (-0.07, -0.325):
+            box(0, y, 0, 0.225, 0.042, 0.405, "efbf64")
+    elif outfit in CLOTH:
         box(0, -0.16, 0, 0.17, 0.42, 0.33, CLOTH[outfit])
     elif outfit == "army_uniform":
         box(0, -0.21, 0, 0.16, 0.46, 0.33, "16151e")

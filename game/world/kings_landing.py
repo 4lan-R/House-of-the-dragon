@@ -191,8 +191,8 @@ def house(b, finish, rng, x, z):
             roof if i % 2 else "ffe1a5",
         )
     for i in range(6):
-        part(0, h + i * 0.44, 0, w + 0.85, 0.45, (d + 1) * (6 - i) / 6, roof)
-    part(w * 0.3, h, d * 0.15, 0.78, 3.4, 0.78, DARK)
+        part(0, h + i * 0.44, 0, w + 0.85, 0.45, d + 1 - i * (d - 2.2) / 5, roof)
+    part(w * 0.42, h, d * 0.15, 0.78, 3.4, 0.78, DARK)
     finish("house")
 
 

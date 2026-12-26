@@ -10,6 +10,8 @@ class Controls:
     running: bool = False
     look_x: float = 0
     look_y: float = 0
+    ascend: bool = False
+    descend: bool = False
 
 
 def read_controls() -> Controls:
@@ -19,4 +21,6 @@ def read_controls() -> Controls:
         bool(held_keys["shift"]),
         mouse.velocity.x,
         mouse.velocity.y,
+        bool(held_keys["space"]),
+        bool(held_keys["control"]),
     )

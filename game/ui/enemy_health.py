@@ -96,7 +96,9 @@ class EnemyHealth:
         self.anchor.enabled = npc.enabled and npc.hp > 0 and npc.opacity > 0.5
         if not self.anchor.enabled:
             return
-        if self.dragon and (camera.world_position - npc.world_position).length() > 32:
+        if self.dragon and (
+            not npc.boxes or (camera.world_position - npc.world_position).length() > 32
+        ):
             self.anchor.enabled = False
             return
         self.anchor.position = npc.position + Vec3(0, self.height, 0)

@@ -110,7 +110,7 @@ def encounter(game):
         and game.hud.dialogue.text == "Four hits! I let you have three."
     )
     frames(110)
-    assert game.hud.speaker.text == "Aaryan Targeryen"
+    assert game.hud.speaker.text == "Aeron Targaryen"
     frames(110)
     assert not game.hud.subtitle.enabled
     game.reset()
@@ -224,6 +224,26 @@ def encounter(game):
     frames(10)
     assert hero.z <= 12.021
     game.reset()
+    # A frontal hit on the raised shield invites a counter. Catching the
+    # counter gives the player an opening without costing health.
+    game.start_pit()
+    trainer = game.trainer
+    hero.position = trainer.position + trainer.forward * 1.5
+    game.view.yaw = hero.rotation_y = 0
+    game.weapons.strike(trainer, melee=True)
+    frames(15)
+    assert trainer.guard > 0.65 and game.audio_mix.voice
+    game.input("escape")
+    game.input("escape")
+    game.weapons.strike(trainer)
+    assert trainer.counter and combat.encounter.tags == 1
+    game.input("z")
+    frames(23)
+    assert trainer.exposed and player.health == 100
+    game.weapons.strike(trainer)
+    assert combat.encounter.tags == 2
+    game.reset()
+    assert not game.audio_mix.voice
     # Exercise real trainer swings, including a pulled finishing blow.
     game.input("2")
     for squad in combat.encounter.waves[:-1]:

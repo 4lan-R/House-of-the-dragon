@@ -42,6 +42,8 @@ class Combat:
                 cfg.ARCHER_FIRST_SHOT + i * cfg.ARCHER_SHOT_SPACING if npc.bow else 0
             )
             npc.attack_time = 0
+            if npc is self.encounter.trainer:
+                npc.reset_duel()
             npc.seek_shot = False
             npc.retreating = False
             if npc.sword:
@@ -57,6 +59,8 @@ class Combat:
             if npc.waiting or not npc.hp:
                 continue
             npc.attack_time = 0
+            if npc is self.encounter.trainer:
+                npc.reset_duel()
             if npc.sword:
                 sword_pose(npc, npc.sword, 0)
 

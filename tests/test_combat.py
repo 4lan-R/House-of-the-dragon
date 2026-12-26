@@ -26,6 +26,7 @@ class CombatTests(TestCase):
     def setUp(self):
         self.guards = [Fighter(bow=i % 2 == 1) for i in range(10)]
         self.trainer = Fighter(shield=True)
+        self.trainer.defend = Mock(return_value=False)
         self.encounter = Encounter([*self.guards, self.trainer], Mock())
         self.player = SimpleNamespace(
             body=Fighter(), health=cfg.MAX_HEALTH, collisions=Mock()

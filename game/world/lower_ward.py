@@ -78,7 +78,7 @@ def cottage(b, finish, rng, x, z):
             z,
             w + 0.85,
             0.34,
-            (d + 1) * (5 - i) / 5,
+            d + 1 - i * (d - 2.2) / 4,
             "927044" if i % 2 else "b08b50",
         )
     for i in range(4):
@@ -91,7 +91,7 @@ def cottage(b, finish, rng, x, z):
             0.63,
             "68473c",
         )
-    b(x + side * 1.25, h, z - 1, 0.74, 2.2, 0.74, "85675c")
+    b(x + side * (w / 2 - 0.1), h, z - 1, 0.74, 2.2, 0.74, "85675c")
     finish("cottage")
 
 

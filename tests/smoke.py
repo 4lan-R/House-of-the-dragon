@@ -598,3 +598,111 @@ def run(app, game: Game) -> None:
         assert abs(player.y - dragon.y - 0.36) < 0.01 and game.hud.defeat.enabled
     game.start_dragon_pit()
     assert player.y == 0 and game.player.health == 100
+
+    dragon = school.player_dragon
+    player.position = dragon.position + Vec3(0, 0, 2.5)
+    game.input("2")
+    game.input("e")
+    assert game.ride.active and not game.weapons.bow.enabled
+    start = Vec3(dragon.position)
+    for _ in range(16):
+        game.tick(Controls(forward=1), 0.04)
+    assert dragon.x < start.x - 1 and dragon.y == start.y and dragon.weight > 0
+    keeper = school.keepers[0]
+    assert not game.ride.can_walk(keeper.x, keeper.z)
+    assert not game.ride.can_walk(0, 15)  # Castle wall
+    forward_x = dragon.x
+    for _ in range(25):
+        game.tick(Controls(forward=-1), 0.04)
+    assert dragon.x > forward_x and not game.ride.spread
+    for _ in range(8):
+        game.tick(Controls(right=1), 0.04)
+    assert dragon.rotation_y != -90
+    dragon.position = start
+    game.input("space")
+    for _ in range(60):
+        game.tick(Controls(), 0.04)
+    assert dragon.y >= 12 and game.ride.spread == 1
+    game.input("e")
+    assert game.ride.active
+    game.input("f")
+    for _ in range(60):
+        game.tick(Controls(), 0.04)
+    game.input("e")
+    assert dragon.y == 0 and not game.ride.active and game.weapons.bow.enabled
+    assert game.level.collisions.walkable(player.x, player.z, player.y)
+    game.input("e")
+    for _ in range(60):
+        game.tick(Controls(ascend=True), 0.04)
+    for _ in range(55):
+        game.tick(Controls(ascend=True), 0.04)
+    assert dragon.y == game.ride.ceiling == 34
+    for item, bounds in game.level.obstacles:
+        if item.name in ("house", "cottage", "roof"):
+            dragon.position = (sum(bounds[0]) / 2, 34, sum(bounds[2]) / 2)
+            assert game.ride.rooftop() is not None
+    dragon.position = (0, 34, 0)
+    game.input("f")
+    for _ in range(75):
+        game.tick(Controls(), 0.04)
+    assert game.ride.phase == "perched" and dragon.y > 18 and not game.ride.spread
+    assert game.ride.can_walk(1, 0)
+    assert not game.ride.can_walk(5, 0)  # Edge of the highest roof tier
+    game.input("e")
+    assert not game.ride.active and player.y == dragon.y
+    game.input("e")
+    for _ in range(75):
+        game.tick(Controls(ascend=True), 0.04)
+    assert game.ride.phase == "air" and dragon.y <= game.ride.ceiling
+    dragon.position = (0, 18, 120)
+    game.view.yaw = dragon.rotation_y = 0
+    for _ in range(20):
+        game.tick(Controls(forward=1, running=True), 0.04)
+    assert game.level is game.pit and game.ride.energy < 100
+    assert dragon.parent == game.pit.world and dragon in game.pit.collisions.moving
+    game.input("r")
+    assert not game.ride.active and dragon.parent == game.city.world
+    assert dragon.position == school.greeting.origin
+
+    game.begin_prologue()
+    game.input("x")
+    assert not game.weapons.swing
+    for i in range(7):
+        intro = game.prologue
+        assert intro.index == i and not game.minimap.display.enabled
+        intro.advance(0.5)
+        for start, line in intro.captions:
+            intro.advance(start + 0.51 - intro.elapsed)
+            assert intro.caption.text == line
+            if i == 6:
+                assert game.world.enabled == (start >= intro.captions[2][0])
+        intro.advance(intro.duration)
+    assert game.prologue is None and game.world.enabled and player.enabled
+    game.begin_prologue()
+    game.input("escape")
+    assert game.prologue is None and game.minimap.display.enabled and not game.menu.page
+
+    # Sound cues follow action events and active flames, even across pauses.
+    mix = game.audio_mix
+    mix.last.clear()
+    game.input("z")
+    game.combat.damage.hit_hero(player.forward, 10, ranged=True)
+    game.input("z up")
+    game.input("x")
+    for _ in range(15):
+        game.tick(Controls(), 0.04)
+    game.input("2")
+    game.input("x")
+    assert {"block", "bow", "swing"} <= mix.last.keys()
+    game.start_dragon_pit()
+    player.position = (gold.x - 5, 0, gold.z)
+    for _ in range(90):
+        game.tick(Controls(), 0.04)
+        mix.update(game, 0.04)
+        if mix.burning:
+            break
+    assert mix.burning and "roar" in mix.last
+    game.input("escape")
+    mix.update(game, 0.4)
+    assert not mix.burning and mix.volume < 0.1
+    game.input("escape")

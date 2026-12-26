@@ -2,6 +2,16 @@
 
 Explore Ember Isle, a hand-built voxel valley in Ursina. Find five embers along the forest trail, at the bridge, in the castle courtyard and beside the dragon eggs.
 
+![Aeron rides Valerion toward the castle towers of King's Landing](docs/screenshots/flight.jpg)
+
+## Screenshots
+
+| Training Pit | King's Landing |
+| --- | --- |
+| ![Aeron faces Daemon in the sparring ring](docs/screenshots/training.jpg) | ![City guards flank the road to the castle gate](docs/screenshots/city.jpg) |
+| **The Founding** | **The Dragon Bond** |
+| ![Three dragons fly in formation over the castle in the prologue](docs/screenshots/founding.jpg) | ![A rider rests a hand on a black dragon's snout as embers rise](docs/screenshots/bond.jpg) |
+
 ## Run in Windows PowerShell
 
 From the repository root, use Python 3.11. The first two commands set up a fresh checkout.
@@ -11,6 +21,8 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe main.py
 ```
+
+The seven-shot **Roots of Blood** prologue plays on launch. Press **Esc**, **Space** or **Enter** to skip directly to the Training Pit. Subtitles and narration clips live in `data/prologue`. Each shot follows its WAV file?s duration.
 
 Move with WASD, hold Shift to run and press Space to jump. Move the mouse to look around and scroll to zoom. The game captures the cursor while playing. Press R to restart. Press Esc to pause and view **Settings > Controls**, resume or quit. Press M to open the world map. The teal diamond marks your current location. Select a castle or its banner, then choose **Restart here** to begin a fresh run. Press M again to resume without restarting. Cross the river on the bridge.
 
@@ -23,6 +35,12 @@ Press **1** for the sword or **2** for the bow. Aim with the mouse and press **X
 The sword comes with a shield. Hold **Z** to guard against frontal attacks. Release it to swing. Press F in an open area to launch a practice bolt toward yourself. An unblocked bolt costs 10 health.
 
 During combat, press **O** to lock onto the nearest active enemy. A gold diamond marks the target. Move sideways to circle them, press **X** to attack or hold **Z** to block. Press **O** again for free mouse look. Defeating the target also releases the lock.
+
+### Sparring with Daemon
+
+Strike Daemon to start a nonlethal duel. Watch his shield. A frontal strike against his raised guard gives him a quick counterattack. Hold **Z** facing him to catch the blow, release it, then press **X** while his guard is down. Four clean hits end the lesson.
+
+Dialogue uses the scene names in `data/dialogue/training.json`. Each optional voice clip lives in `data/audio/<scene>-<line>.wav`, with line numbers starting at zero. Missing clips play as subtitles only.
 
 ### King's Landing
 
@@ -44,6 +62,12 @@ Stand near a staff-carrying trainer on a gold-edged platform and press **E**. Ea
 | Zyrax | 27 | 3 s | 2 s |
 | Karaxes | 36 | 3.5 s | 1.75 s |
 | Melys | 48 | 4 s | 1.5 s |
+
+### Riding Valerion
+
+Approach the black wyvern on the first terrace while the pit is calm. Press **E** beside Valerion to mount. Hold **W** to walk forward or **S** to back up. Steer with the mouse while walking or turn in place with **A/D**. Press **Space** to take off in open space. Steer with the mouse or bank with **A/D**. Hold **W** to fly, release to hover, or press **S** to brake faster. **Space** climbs and **Ctrl** descends. Hold **Shift** while flying forward to boost. Cruising restores Valerion?s stamina.
+
+Follow the west pass to the city and the north forest trail to the Training Pit. Press **F** above clear ground, a house, a cottage or the castle roof to land. Valerion lines up with the roof ridge automatically. Press **E** to dismount. Flight tops out two units above the tallest tower flag. Valerion waits there until you remount or restart. Restarting returns him to the Dragon Pit.
 
 ### Lower Ward
 

@@ -92,7 +92,7 @@ class Motion:
         )
         wind = ease(attack / 0.105) - ease((attack - 0.105) / 0.085)
         cut = ease((attack - 0.105) / 0.11) - ease((attack - 0.25) / 0.19)
-        brace = gear.motion.raise_amount if hero else 0
+        brace = gear.motion.raise_amount if hero else getattr(body, "guard", 0)
         bow = gear.bow is not None and gear.bow.enabled
         draw = 0
         if bow:

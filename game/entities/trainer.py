@@ -1,6 +1,7 @@
 from dataclasses import replace
 
 from game.entities.character import HERO, Character
+from game.entities.character.animations import shield_pose
 from game.entities.character.equipment import arm_sentry
 from game.world.layout import ARENA_CENTER
 from game.world.terrain import ground
@@ -19,3 +20,32 @@ class MainTrainer(Character):
             scale=1.22,
         )
         arm_sentry(self, shield=True)
+
+    def reset_duel(self):
+        self.guard = 0
+        self.exposed = 0
+        self.counter = False
+        self.exchange = 0
+        shield_pose(self, self.shield, 0)
+
+    def defend(self, source):
+        if (
+            self.guard < 0.65
+            or (source - self.position).normalized().dot(self.forward) < 0.45
+        ):
+            return False
+        # A shield catch shortens the wait before the next attack.
+        self.counter = True
+        self.delay = min(self.delay, 0.16)
+        return True
+
+    def prepare(self, dt, distance):
+        self.exposed = max(0, self.exposed - dt)
+        raised = (
+            not self.exposed
+            and not self.attack_time
+            and not self.counter
+            and (self.delay > 0.16 or distance > 2.6)
+        )
+        self.guard = max(0, min(1, self.guard + dt * (6 if raised else -8)))
+        shield_pose(self, self.shield, self.guard)

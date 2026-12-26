@@ -2,6 +2,7 @@ from math import atan2, cos, degrees, radians
 
 from ursina import Entity, scene, time
 
+from game.core.audio import WorldAudio
 from game.core.input import Controls, read_controls
 from game.core.level import Level
 from game.core.settings import MAX_DT
@@ -11,6 +12,7 @@ from game.entities.embers import Embers
 from game.entities.player import Player
 from game.entities.weapons import Arsenal
 from game.systems.projectiles import clear_arrows
+from game.systems.riding import Riding
 from game.ui.enemy_health import update_bars
 from game.ui.hud import Hud
 from game.ui.menu import PauseMenu
@@ -25,20 +27,29 @@ class Game(Entity):
 
     def __init__(self):
         super().__init__()
+        self.prologue = None
         self.pit = Level()
         self.city = None
+        self.ride = None
         self.player = Player(self.pit.collisions)
+        self.audio_mix = WorldAudio(self.player.body)
         self.embers = Embers()
         self.weapons = Arsenal(self.player, self.pit.dummies)
         self.practice_targets = self.weapons.targets
         for item in [*self.practice_targets, *self.embers.items]:
             item.parent = self.pit.world
-        self.hud = Hud()
+        self.hud = Hud(self.audio_mix)
         self.minimap = Minimap()
         self.menu = PauseMenu(
             self.start_pit, self.start_city, self.map_position, self.start_dragon_pit
         )
         self.activate(self.pit)
+
+    def begin_prologue(self):
+        from game.core.prologue import Prologue
+
+        self.start_pit()
+        self.prologue = Prologue(self)
 
     def map_position(self):
         return self.player.body.x, self.player.body.z, bool(self.level.district)
@@ -56,6 +67,8 @@ class Game(Entity):
         self.level = level
         self.weapons.targets = [] if level.district else self.practice_targets
         level.activate(self.player, self.weapons)
+        if level.school and self.ride is None:
+            self.ride = Riding(level)
         self.world = level.world
         self.guards = level.guards
         self.trainer = level.trainer
@@ -94,6 +107,9 @@ class Game(Entity):
         self.activate(self.city)
 
     def reset(self) -> None:
+        if self.ride:
+            self.ride.reset()
+            self.player.body.rotation = (0, 0, 0)
         self.combat.reset()
         self.hud.wave.text = ""
         self.hud.reset_dialogue()
@@ -146,11 +162,16 @@ class Game(Entity):
         self.view.follow(self.player.body.position, 0)
 
     def input(self, key: str) -> None:
+        if self.prologue:
+            if key in ("escape", "space", "enter"):
+                self.prologue.finish()
+            return
         if key in ("escape", "m"):
             if self.menu.page and (key == "escape" or self.menu.page == "maps"):
                 self.menu.close()
             else:
                 self.menu.show("maps" if key == "m" else "settings")
+            self.audio_mix.pause_line(bool(self.menu.page))
             return
         if self.menu.page:
             if key == "z up":
@@ -158,6 +179,10 @@ class Game(Entity):
             return
         if key == "r":
             self.reset()
+        elif self.ride and self.ride.active:
+            self.ride.input(self, key)
+        elif key == "e" and self.player.health and self.ride and self.ride.mount(self):
+            return
         elif key == "space":
             self.player.jump()
         elif key in ("1", "2") and self.player.health:
@@ -216,12 +241,31 @@ class Game(Entity):
         )
 
     def update(self) -> None:
+        self.audio_mix.update(self, time.dt)
+        if not self.menu.page and self.audio_mix.paused_at is not None:
+            self.audio_mix.pause_line(False)
+        if self.prologue:
+            self.prologue.advance(min(time.dt, 0.1))
+            return
         self.tick(read_controls(), time.dt)
 
     def tick(self, controls: Controls, dt: float) -> None:
         if self.menu.page:
             return
         dt = min(dt, MAX_DT)
+        if self.ride and self.ride.active:
+            if self.level.school and self.ride.phase != "landing":
+                self.combat.encounter.patrol(self.player, dt)
+                for resident in self.player.collisions.residents:
+                    resident.walk(self.player.body, dt)
+                for i, dragon in enumerate(self.level.school.dragons):
+                    if dragon is not self.ride.dragon and dragon.hp:
+                        dragon.pose(self.ride.time + i * 1.7, None, 0, dt)
+            self.ride.tick(self, controls, dt)
+            update_bars(self.health_bars, dt)
+            return
+        if self.ride and self.ride.dragon.away and self.ride.level is self.level:
+            self.ride.idle(dt)
         self.combat.damage.effects(dt)
         if not self.player.health:
             fall = self.combat.damage.falls[self.player.body]

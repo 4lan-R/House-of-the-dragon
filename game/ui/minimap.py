@@ -166,9 +166,14 @@ class Minimap:
                 dot(npc.x, npc.z, 6, "#ff5450" if not npc.waiting else "#fff2ca")
         for npc in level.collisions.residents:
             dot(npc.x, npc.z, 5, "#85ead2")
+        for mount in level.collisions.moving:
+            if getattr(mount, "away", False):
+                dot(mount.x, mount.z, 12, "#70ffe3")
         if level.gate:
             dot(0, level.gate.z, 9, "#ffbf3f")
             for dragon in level.school.dragons:
+                if getattr(dragon, "away", False):
+                    continue
                 if dragon is level.school.player_dragon:
                     dot(dragon.x, dragon.z, 12, "#70ffe3")
                 dot(dragon.x, dragon.z, 8, "#" + dragon.style.scales)

@@ -5,6 +5,7 @@ from math import ceil, cos, radians, sin
 from ursina import Entity, Vec3, camera, color
 
 from game.core import settings as cfg
+from game.core.audio import play
 from game.core.settings import BLOCK_COST, BOW_COST, MAX_ARROWS, SWORD_COST
 from game.entities.character.animations import SWING
 from game.entities.character.equipment import block, make_bow, make_shield, make_sword
@@ -90,6 +91,7 @@ class Arsenal:
         self.bolt.rotation_y = yaw
         self.source = Vec3(sin(radians(yaw)), 0, cos(radians(yaw)))
         self.bolt.position = self.player.body.position + Vec3(0, 1, 0) + self.source * 6
+        play("bow", self.bolt.position)
         self.travel = 8
 
     def advance_bolt(self, dt):
@@ -125,6 +127,7 @@ class Arsenal:
         else:
             target.enabled = False
             target.respawn = 2
+        play("impact", target.position, rate=0.83 if melee else 1)
         self.hits += 1
 
     def attack(self, yaw: float, target=None):
@@ -191,6 +194,8 @@ class Arsenal:
         start = SWING[-1][0] - self.swing
         duration = min(dt, self.swing)
         self.swing -= duration
+        if start < SWING[1][0] <= start + duration:
+            play("swing")
         # Sample the blade between frames to catch thin targets during fast cuts.
         steps = max(1, ceil(duration * 120))
         for i in range(1, steps + 1):

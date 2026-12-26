@@ -32,6 +32,15 @@ def spine(b, y, z, height, style):
         )
 
 
+def saddle(b):
+    b(0, 1.64, 0, 2.9, 0.34, 2.65, "772627")
+    b(0, 1.91, 0, 2.12, 0.24, 1.85, "47251f")
+    for side in (-1, 1):
+        b(side * 1.46, 1.17, 0, 0.22, 1.24, 2.6, "892c29")
+        b(side * 1.59, 1.16, 0, 0.09, 1.28, 0.28, "e8b962")
+        b(0, 2.11, side * 0.95, 2.1, 0.33, 0.25, "62382b")
+
+
 def torso(b, style):
     b(0, 0, 0, 3.15, 2.48, 4.8, style.hide)
     b(0, 0.94, 0, 2.54, 1.18, 4.4, style.scales)
@@ -212,6 +221,9 @@ class Wyvern(Entity):
         self.shadow = part(self, shadow)
         self.chest = part(self, lambda b: torso(b, style), (0, 2.68, 0))
 
+        if style is BLACK:
+            self.saddle = part(self.chest, saddle)
+            self.saddle.enabled = False
         long_neck = style is GARNET
 
         def neck(b):
@@ -303,6 +315,23 @@ class Wyvern(Entity):
         self.chest.rotation_z = 3 * self.weight * sin(self.stride)
         self.neck.rotation_x += 4 * self.weight * cos(2 * self.stride)
 
+    def flying_pose(self, t, spread, beat, bank):
+        self.rotation_z = bank
+        self.shadow.enabled = spread < 0.12
+        self.neck.rotation_x += 25 * spread
+        self.head.rotation_x -= 20 * spread
+        for wing, foot in zip(self.wings, self.feet):
+            # Rotate about the shoulder, compensating for the rig's ground origin.
+            angle = spread * (0.32 + beat * 0.55 * sin(t * 7))
+            wing.rotation_z = wing.side * angle * 180 / pi
+            wing.x = wing.side * (1.2 * (1 - cos(angle)) - 3.2 * sin(angle))
+            wing.y = 3.2 * (1 - cos(angle)) + 1.2 * sin(angle)
+            foot.y = spread * 0.85
+            foot.z = -spread * 1.12
+        for segment in self.tail:
+            segment.y += 0.21 * spread
+            segment.rotation_y *= 1 - 0.75 * spread
+
     def reset_idle(self):
         self.stride = self.weight = 0
         self.step(0, 0)
@@ -339,7 +368,7 @@ class Wyvern(Entity):
         else:
             self.preen = max(0, self.preen - dt / 0.6)
 
-    def pose(self, t, cue, progress, dt):
+    def pose(self, t, cue, progress, dt, *, flight=0):
         self.slash.enabled = False
         self.update_idle(dt, cue is not None)
         sleep, preen = ease(self.sleep), ease(self.preen)
@@ -382,7 +411,7 @@ class Wyvern(Entity):
             spread += flame
         for wing in self.wings:
             wing.scale_y = 1
-            wing.pose(spread * (0.94 + 0.06 * sin(progress * 6 * pi)))
+            wing.pose(flight or spread * (0.94 + 0.06 * sin(progress * 6 * pi)))
         for i, segment in enumerate(self.tail):
             segment.rotation_y = (
                 8 + sleep * 7 + (1 - sleep) * 6 * sin(t * 1.4 - i * 0.41)

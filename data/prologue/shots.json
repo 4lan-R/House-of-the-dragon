@@ -1,0 +1,112 @@
+﻿[
+  {
+    "title": "The Founding",
+    "audio": "founding",
+    "captions": [
+      [
+        0,
+        "Long ago, King Aegon forged this kingdom in fire."
+      ],
+      [
+        4.2,
+        "House Targaryen rules not by steel alone,"
+      ],
+      [
+        7.98,
+        "but by ancient magic that binds the dragons to their blood."
+      ]
+    ]
+  },
+  {
+    "title": "The Dragon Bond",
+    "audio": "bond",
+    "captions": [
+      [
+        0,
+        "For generations, that bond stayed unbroken—\nkept alive by the blood of the dragon."
+      ]
+    ]
+  },
+  {
+    "title": "Maekar  &  Lyra",
+    "audio": "0",
+    "captions": [
+      [
+        0.0,
+        "Few Targaryens ever wed outside their family."
+      ],
+      [
+        4.114,
+        "When King Maekar took Lyra of another house as his queen,\nsome whispered that the dragon blood would weaken."
+      ]
+    ]
+  },
+  {
+    "title": "Aeron  &  Valerian",
+    "audio": "1",
+    "captions": [
+      [
+        0.0,
+        "Their son, Aeron, has no silver hair.\nYet Valerian answers his call."
+      ],
+      [
+        6.676,
+        "Despite the whispers, Maekar stood before the court\nand named Aeron heir to the Iron Throne."
+      ]
+    ]
+  },
+  {
+    "title": "Daemon  &  Rhaella",
+    "audio": "2",
+    "captions": [
+      [
+        0.0,
+        "The king's brother, Daemon, kept the old custom.\nHe wed his sister, Rhaella."
+      ]
+    ]
+  },
+  {
+    "title": "Aegon II  &  Solflare",
+    "audio": "3",
+    "captions": [
+      [
+        0.0,
+        "Daemon and Rhaella named their son Aegon the Second."
+      ],
+      [
+        3.644,
+        "He bears the Conqueror's name and rides Solflare,\na dragon fit for a king."
+      ],
+      [
+        9.029,
+        "From the court to the taverns, people ask,"
+      ],
+      [
+        12.533,
+        "\"If Aeron is the heir, why does Aegon look so much\nlike a king?\""
+      ]
+    ]
+  },
+  {
+    "title": "Aeron's Return",
+    "audio": "4",
+    "captions": [
+      [
+        0.0,
+        "To keep him safe from the struggle over the throne,\nLyra sent Aeron to live with her family."
+      ],
+      [
+        6.134,
+        "He grew up in their halls, far from his father's court."
+      ],
+      [
+        10.208,
+        "Now a grown man, Aeron has come home."
+      ],
+      [
+        13.547,
+        "His story begins in the Training Pit,\nwhere his uncle Daemon awaits."
+      ]
+    ]
+  }
+]

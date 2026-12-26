@@ -34,6 +34,7 @@ def main() -> None:
 
         run(app, game)
     else:
+        game.begin_prologue()
         mouse.locked = True
         app.run()
 
