@@ -10,6 +10,19 @@ from game.systems.projectiles import launch_arrow
 from tests.combat import encounter
 
 
+def check_patrol(game):
+    sword, archer = game.guards[:2]
+    sentry = next(g for g in game.guards if abs(g.home.z) == 17)
+    for _ in range(6):
+        game.tick(Controls(), 0.04)
+    for guard in (sword, archer):
+        assert guard.position != guard.home
+        assert guard.left_leg.model.getZ() > 0.12
+        assert guard.right_leg.model.getZ() < -0.12
+        assert abs(guard.left_arm.model.getP()) > 16
+    assert sentry.position == sentry.home and sentry.left_leg.model.getZ() == 0
+
+
 def run(app, game: Game) -> None:
     player = game.player.body
     obstacles = game.view.obstacles
@@ -301,7 +314,7 @@ def run(app, game: Game) -> None:
     assert game.menu.selected == "King's Landing" and game.menu.page == "maps"
     game.menu.restart_selected()
     city = game.world
-    assert len(game.guards) == 24 and not game.pit.world.enabled
+    assert len(game.guards) == 36 and not game.pit.world.enabled
     assert not game.weapons.targets and not game.trainer
     assert sum(obj.name == "house" for obj, _ in game.view.obstacles) == 84
     assert sum(obj.name == "throne" for obj, _ in game.view.obstacles) == 1
@@ -310,6 +323,25 @@ def run(app, game: Game) -> None:
     assert not world.walkable(11, 33, 0) and not world.walkable(0, 9, 0)
     for guard in game.guards:
         assert world.walkable(guard.x, guard.z, guard.y, ignore=guard)
+    check_patrol(game)
+    archers = [g for g in game.guards if g.home.y == 6]
+    assert len(archers) == 12
+    assert all(g.bow and g.position != g.home for g in archers)
+    game.view.yaw = 180
+    player.x = 3.1
+    for _ in range(140):
+        if (
+            not game.player.speed_y
+            and player.y < 6
+            and not world.walkable(player.x, player.z - 0.16, player.y)
+        ):
+            game.input("space")
+        game.tick(Controls(forward=1), 0.04)
+        if player.z < -61.6 and not game.player.speed_y:
+            break
+    assert player.y == 6 and player.z < -61.6
+    game.input("r")
+    game.view.yaw = 0
     for _ in range(325):
         game.tick(Controls(forward=1), 0.04)
     assert 3.9 < player.z < 4.1 and not game.combat.encounter.active
@@ -604,6 +636,7 @@ def run(app, game: Game) -> None:
     game.input("2")
     game.input("e")
     assert game.ride.active and not game.weapons.bow.enabled
+    check_patrol(game)
     start = Vec3(dragon.position)
     for _ in range(16):
         game.tick(Controls(forward=1), 0.04)

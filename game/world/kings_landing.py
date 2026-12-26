@@ -5,6 +5,9 @@ from random import Random
 from game.world.gate import gatehouse
 
 GATE_SIGN = 1
+WALL_HEIGHT = 6
+WALL_PATH = 61.6
+STAIR_X = 3.1
 
 NAME = "King's Landing"
 LIMIT = 60
@@ -14,6 +17,13 @@ TRIM = "e2c19a"
 DARK = "604959"
 GOLD = "efb74d"
 RED = "a4263c"
+
+
+def on_ramparts(position):
+    return (
+        position.y >= WALL_HEIGHT
+        and 60.5 <= max(abs(position.x), abs(position.z)) <= 64.5
+    )
 
 
 def ground(x, z):
@@ -254,14 +264,42 @@ def buildings(b, finish):
         for i, tint in enumerate(("a53342", "36757a", "b4682c")):
             market(b, finish, s * (8.7 + i * 6.7), -23, tint)
             market(b, finish, s * (8.7 + i * 6.7), 23, tint)
-        b(61 * s, 0, 0, 1, 6, 123, STONE)
-        if s < 0:
-            b(0, 0, -61, 123, 6, 1, STONE)
-        else:
-            for side in (-1, 1):
-                b(side * 32.5, 0, 61, 58, 6, 1, STONE)
-        for i in range(-60, 61, 3):
-            b(61 * s, 6, i, 1, 1, 1.6, TRIM)
-            if s < 0 or abs(i) > 4:
-                b(i, 6, 61 * s, 1.6, 1, 1, TRIM)
+
+    ramparts(b, finish)
+
+
+def ramparts(b, finish):
+    # Keep the old inner face at 60.5 and expand towards the Lower Ward.
+    for side in (-1, 1):
+
+        def course(x, y, z, width, height, depth, tint, side=side):
+            b(x * side, y, z, width, height, depth, tint)
+
+        course(62.5, 0, 0, 4, 5.7, 129, STONE)
+        course(62.5, 5.7, 0, 4, 0.3, 129, TRIM)
+        course(32, 0, -62.5, 57, 5.7, 4, STONE)
+        course(32, 5.7, -62.5, 57, 0.3, 4, TRIM)
+        course(32, 0, 62.5, 57, 5.7, 4, STONE)
+        course(32, 5.7, 62.5, 57, 0.3, 4, TRIM)
+        for i in range(-63, 64, 3):
+            course(64, 6, i, 1, 1, 1.6, TRIM)
+        for i in range(6, 61, 3):
+            for end in (-1, 1):
+                course(i, 6, end * 64, 1.6, 1, 1, TRIM)
         finish("city_wall")
+    b(0, 0, -62.5, 7, 5.7, 4, STONE)
+    b(0, 5.7, -62.5, 7, 0.3, 4, TRIM)
+    for x in (-3, 0, 3):
+        b(x, 6, -64, 1.6, 1, 1, TRIM)
+    finish("city_wall")
+
+    # Five broad treads, then the sixth rise onto the wall itself.
+    for step in range(1, WALL_HEIGHT):
+        z = -49.5 - 2 * step
+        b(STAIR_X, 0, z, 3.6, step - 0.18, 2, STONE)
+        b(STAIR_X, step - 0.18, z, 3.6, 0.18, 2, TRIM)
+        for side in (-1, 1):
+            x = STAIR_X + side * 1.65
+            b(x, step, z, 0.3, 0.42, 2, DARK)
+            b(x, step + 0.42, z, 0.32, 0.10, 2, GOLD)
+    finish("wall_stairs")

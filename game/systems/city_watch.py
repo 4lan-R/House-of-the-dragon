@@ -4,19 +4,35 @@ from math import hypot
 
 from game.entities.guards import Guard
 from game.systems.collision import update_hitbox
-from game.world.kings_landing import ground
+from game.world.kings_landing import WALL_HEIGHT, WALL_PATH, ground
 
 
 def city_guards(world):
     posts = []
     for side in (-1, 1):
         for z in (-49, -34, -22, -17, 22, 39):
-            posts.append((side * 3.6, z))
+            posts.append((side * 3.6, -46 if side == 1 and z == -49 else z))
         for z in (-12, 0, 12):
             posts.append((side * 22, z))
         for x in (31, 44, 54):
             posts.append((side * x, 3))
-    return [Guard(world, i, x, z, ground) for i, (x, z) in enumerate(posts)]
+    guards = [Guard(world, i, x, z, ground) for i, (x, z) in enumerate(posts)]
+    for side in (-1, 1):
+        for along in (-42, -12, 12, 42):
+            for axis in ("x", "z"):
+                if axis == "z" and along in (-12, 12):
+                    continue
+                x, z = (
+                    (along, side * WALL_PATH)
+                    if axis == "x"
+                    else (side * WALL_PATH, along)
+                )
+                guard = Guard(
+                    world, len(guards), x, z, lambda x, z: WALL_HEIGHT, archer=True
+                )
+                guard.wall_axis = axis
+                guards.append(guard)
+    return guards
 
 
 class CityWatch:
@@ -64,6 +80,13 @@ class CityWatch:
         for g in self.actors:
             if not g.waiting or not g.hp or abs(g.home.z) == 17:
                 continue
+            if hasattr(g, "wall_axis"):
+                if not wall_step(g, player, g.patrol_dir * dt * 1.1, 5):
+                    g.patrol_dir *= -1
+                g.rotation_y = (90 if g.wall_axis == "x" else 0) + (
+                    180 if g.patrol_dir < 0 else 0
+                )
+                continue
             z = g.z + g.patrol_dir * dt * 1.1
             if (
                 abs(z - g.home.z) > 2
@@ -75,3 +98,21 @@ class CityWatch:
             g.rotation_y = 0 if g.patrol_dir > 0 else 180
             g.z = z
             update_hitbox(g)
+
+
+def wall_step(guard, player, step, radius):
+    axis = guard.wall_axis
+    point = guard.position
+    setattr(point, axis, getattr(point, axis) + step)
+    if abs(getattr(point, axis) - getattr(guard.home, axis)) > radius:
+        return False
+    world = player.collisions
+    if (player.body.position - point).length() < 1.05 or not world.walkable(
+        point.x, point.z, point.y, ignore=guard
+    ):
+        return False
+    if abs(world.clearance(point.x, point.z, point.y)[0] - point.y) > 0.01:
+        return False
+    guard.position = point
+    update_hitbox(guard)
+    return True

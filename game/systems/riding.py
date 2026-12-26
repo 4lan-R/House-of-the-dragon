@@ -378,6 +378,7 @@ class Riding:
                 else (
                     lower_ward
                     if max(abs(d.x), abs(d.z)) > lower_ward.WALL
+                    and not kings_landing.on_ramparts(d)
                     else kings_landing
                 )
             )

@@ -42,8 +42,8 @@ class WeaponMotion:
                 echo.enabled = echo.alpha > 0.01
         self.bow.rotation_x = 18 * max(0, cooldown - (cfg.BOW_DELAY - 0.25)) / 0.25
 
-    def blade(self, t):
-        sword_pose(self.body, self.sword, t)
+    def blade(self, t, cut):
+        sword_pose(self.body, self.sword, t, cut)
         return self.sword.world_position, self.sword.up
 
     def trace(self, grip, axis):

@@ -10,8 +10,28 @@ SWING = (
 )
 
 
-def swing_pose(t):
-    for start, end in itertools.pairwise(SWING):
+# The same contact interval drives animation, trail sampling and damage.
+CUTS = (
+    SWING,
+    (
+        SWING[0],
+        (0.105, -70, -54, 104, -84, -14),
+        (0.19, -93, -14, 81, -16, 0),
+        (0.285, -54, 58, 53, 78, 18),
+        SWING[-1],
+    ),
+    (
+        SWING[0],
+        (0.105, -157, -12, -18, -14, 0),
+        (0.19, -106, -15, 69, -13, 0),
+        (0.285, -52, -18, 136, -20, 0),
+        SWING[-1],
+    ),
+)
+
+
+def swing_pose(t, cut=0):
+    for start, end in itertools.pairwise(CUTS[cut]):
         if t <= end[0]:
             u = (t - start[0]) / (end[0] - start[0])
             # Ease into the cut and out of the follow-through.
@@ -21,8 +41,8 @@ def swing_pose(t):
     return SWING[-1][1:]
 
 
-def sword_pose(body, sword, t: float):
-    lift, turn, pitch, yaw, roll = swing_pose(t)
+def sword_pose(body, sword, t: float, cut=0):
+    lift, turn, pitch, yaw, roll = swing_pose(t, cut)
     body.right_arm.rotation = (lift, turn, 0)
     sword.position = body.right_hand.get_position(body)
     sword.rotation = (pitch, yaw, roll)

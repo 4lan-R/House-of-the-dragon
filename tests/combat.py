@@ -3,7 +3,76 @@ from game.core.settings import BLOCK_COST, BOW_COST, SWORD_COST
 from game.systems.collision import update_hitbox
 
 
+def melee(game):
+    def advance(n, controls=None):
+        controls = controls or Controls()
+        for _ in range(n):
+            game.tick(controls, 0.025)
+
+    for action in ("parry", "step", "hold", "miss"):
+        game.reset()
+        npc = game.guards[0]
+        hero = game.player.body
+        npc.position = (0, 0, -15.6)
+        update_hitbox(npc)
+        game.combat.encounter.engage(npc)
+        if action == "hold":
+            game.input("z")
+        advance(10)
+        assert npc.attack_time and game.player.health == 100
+        if action == "parry":
+            game.input("z")
+        if action == "step":
+            game.input("c")
+        advance(10, Controls(right=1) if action == "step" else Controls())
+        if action == "miss":
+            assert game.player.health == 86
+        else:
+            assert game.player.health == 100
+        if action == "parry":
+            assert npc.delay > 0.8 and not npc.attack_time
+        if action == "step":
+            assert hero.x > 2 and game.player.stamina == 82
+        if action == "hold":
+            assert npc.attack_time and game.player.stamina == 85
+
+    game.reset()
+    game.input("x")
+    for expected in (1, 2):
+        advance(10)
+        game.input("x")
+        assert game.weapons.queued
+        advance(6)
+        assert game.weapons.combo == expected and game.weapons.swing
+    assert 64 <= game.player.stamina < 70
+
+    # Mashing attack into a raised blade must give the soldier a turn.
+    for flank in (False, True):
+        game.reset()
+        npc = game.guards[0]
+        npc.position = (0, 0, -15.6)
+        update_hitbox(npc)
+        game.combat.encounter.engage(npc)
+        game.input("o")
+        for frame in range(41):
+            if frame % 5 == 0:
+                game.input("x")
+            advance(1)
+            if frame == 19:
+                assert npc.hp == 75 and npc.blade_guard
+                if flank:
+                    hero.position = npc.position - npc.forward * 1.36
+                    game.weapons.strike(npc, melee=True)
+                    assert npc.hp == 50
+                    break
+        if not flank:
+            assert npc.hp == 75 and game.weapons.hits == 1
+            assert game.player.health == 86
+    game.reset()
+
+
 def encounter(game):
+    melee(game)
     hero = game.player.body
     combat = game.combat
 
@@ -119,7 +188,7 @@ def encounter(game):
     archer = next(n for n in combat.actors if n.bow)
 
     game.weapons.strike(archer)
-    assert combat.encounter.waves[0] == [archer] and archer.hp == 25
+    assert combat.encounter.waves[0] == [archer] and archer.hp == 50
     hero.position = game.trainer.position + game.trainer.forward * 1.4
     game.weapons.strike(game.trainer)
     assert archer.waiting and not game.trainer.waiting and combat.encounter.tags == 1
@@ -150,7 +219,7 @@ def encounter(game):
     archer.delay = 0
     frames(20)
     assert abs(archer.z + 12.25) < 0.01 and archer.forward.z < -0.99
-    assert archer.retreating and game.player.health == 92
+    assert archer.retreating and game.player.health == 90
     frames(75)
     assert not archer.retreating and 7 <= archer.z - hero.z < 7.05
     hero.position = (3, 4, 10)
@@ -158,7 +227,7 @@ def encounter(game):
     frames(10)
     assert archer.z <= 12.021
 
-    for guard, yaw, health in ((True, 0, 100), (False, 0, 92), (True, 180, 92)):
+    for guard, yaw, health in ((True, 0, 100), (False, 0, 90), (True, 180, 90)):
         game.reset()
         unlock_archer()
         for n in combat.actors:
@@ -182,7 +251,7 @@ def encounter(game):
     game.input("2")
     game.input("x")
     frames(12)
-    assert archer.hp == 25 and combat.encounter.active and game.weapons.ammo == 9
+    assert archer.hp == 50 and combat.encounter.active and game.weapons.ammo == 9
     assert combat.damage.pixels
     game.reset()
     enemy = game.guards[0]
@@ -195,9 +264,9 @@ def encounter(game):
     assert game.target is enemy
     game.input("x")
     frames(10)
-    assert enemy.hp == 25 and combat.damage.pixels
+    assert enemy.hp == 75 and combat.damage.pixels
     bar = game.health_bars[0]
-    assert abs(bar.fill.scale_x - 0.5) < 0.001 and bar.anchor.y > enemy.y + 1.9
+    assert abs(bar.fill.scale_x - 0.75) < 0.001 and bar.anchor.y > enemy.y + 1.9
     assert enemy.z > -15.6 and game.player.health == 100
     frames(10)
     assert game.player.health == 100
@@ -205,11 +274,18 @@ def encounter(game):
         frames(1)
         if game.player.health < 100:
             break
-    assert game.player.health == 90
+    assert game.player.health == 86
     frames(18)
     game.input("x")
     frames(12)
-    assert enemy.enabled and not enemy.hp and game.weapons.hits == 2
+    assert enemy.hp == 50 and game.weapons.hits == 2
+    # Allow the recovery guard to drop before each clean follow-up.
+    for expected in (25, 0):
+        frames(22)
+        game.input("x")
+        frames(12)
+        assert enemy.hp == expected
+    assert enemy.enabled and game.weapons.hits == 4
     assert game.target is None
     assert not bar.anchor.enabled
     assert game.player.collisions.walkable(0, -15.6, 0)

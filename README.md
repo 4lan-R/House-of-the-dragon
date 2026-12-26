@@ -36,6 +36,12 @@ The sword comes with a shield. Hold **Z** to guard against frontal attacks. Rele
 
 During combat, press **O** to lock onto the nearest active enemy. A gold diamond marks the target. Move sideways to circle them, press **X** to attack or hold **Z** to block. Press **O** again for free mouse look. Defeating the target also releases the lock.
 
+### Sword fighting
+
+Tap **X** again as a swing finishes to chain a return cut and an overhead strike. Each swing costs 12 stamina. Press **O** to lock on for a side view at close range.
+
+Hold **Z** to guard or press it just before a sword connects to parry. A parry costs the usual 15 block stamina and staggers the attacker. Release **Z** and strike during the opening. Press **C** with a movement key to quickstep, or **C** alone to hop back. Each quickstep costs 18 stamina.
+
 ### Sparring with Daemon
 
 Strike Daemon to start a nonlethal duel. Watch his shield. A frontal strike against his raised guard gives him a quick counterattack. Hold **Z** facing him to catch the blow, release it, then press **X** while his guard is down. Four clean hits end the lesson.
@@ -46,7 +52,9 @@ Dialogue uses the scene names in `data/dialogue/training.json`. Each optional vo
 
 Open Maps with M and select **King's Landing**. Follow the lanterns north along the main avenue. Pass the market and enter the central gate to reach the empty black throne. Side streets run between timber houses and around the castle. The houses are exterior scenery.
 
-Twenty-four soldiers guard the city. Patrols stay neutral until attacked. Hitting a guard alerts nearby soldiers. Press R to restart in the city or use Maps to return to the Training Pit.
+From the King's Landing spawn, turn around and look slightly left for the gold-trimmed stairs on the south wall. Hold W and tap Space at each step to reach the ramparts.
+
+Twelve archers patrol the walls and twenty-four soldiers guard the streets. Patrols stay neutral until attacked. Hitting a guard alerts nearby soldiers. Press R to restart in the city or use Maps to return to the Training Pit.
 
 ### Dragon Pit
 
@@ -103,7 +111,7 @@ Hit the trainer at any time to spar. Soldiers stand down during the lesson. Land
 
 Archers backpedal while shooting when you get within five blocks. They stop at seven blocks or when there is no safe way back.
 
-Hold **Z** with the sword equipped to guard the front 120 degrees. A successful block produces gold sparks. Unblocked soldier hits produce red pixel splashes. Arrows cost 8 health, soldier sword strikes 10 and trainer strikes 25. Your sword and arrows deal 25 damage per hit. Guards have 50 health and the trainer has 300. Press R to restart the encounter and restore both sides.
+Hold **Z** with the sword equipped to guard the front 120 degrees. A successful block produces gold sparks. Unblocked soldier hits produce red pixel splashes. Arrows cost 10 health, soldier sword strikes 14 and trainer strikes 25. Your sword and arrows deal 25 damage per hit. Swordsmen have 100 health, archers have 75 and the trainer has 300. Press R to restart the encounter and restore both sides.
 
 ## Development
 
@@ -136,7 +144,7 @@ World placements use X and Z for the ground plane and Y for height.
 Terrain shapes and paths are procedural. When moving landmarks, check their
 paths and elevations in the world modules.
 
-NPC health bars show remaining health in red and recent damage in gold. An unblocked attack pushes the target back. Striking a soldier interrupts their swing. After taking damage the hero has 0.23 seconds of protection from follow-up hits.
+NPC health bars show remaining health in red and recent damage in gold. An unblocked attack pushes the target back. After a melee hit, swordsmen raise their blade across their chest. A frontal follow-up during this guard gets deflected and gives them a counterattack. Step around the guard, wait for the blade to drop or parry the counter. After taking damage the hero has 0.23 seconds of protection from follow-up hits.
 
 Edit `game/core/settings.py` to tune health, stamina, damage, attack delays,
 ranges and movement speeds. Edit the speaker and line pairs in

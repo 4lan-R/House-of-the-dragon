@@ -67,7 +67,11 @@ class Motion:
             speed = 0
         yaw = radians(body.rotation_y)
         blend = 1 - exp(-19 * dt)
-        strength = min(1, speed / 3.6) / max(distance, 0.0001)
+        # Slow patrols still take full steps. Let speed control cadence instead
+        # of shrinking every limb movement to a fraction of a running stride.
+        patrol = not hero and body.waiting and hasattr(body, "patrol_dir")
+        stride_speed = 1.1 if patrol else 3.6
+        strength = min(1, speed / stride_speed) / max(distance, 0.0001)
         self.forward += (
             (delta.z * cos(yaw) + delta.x * sin(yaw)) * strength - self.forward
         ) * blend
@@ -79,7 +83,7 @@ class Motion:
             self.land = 1
         self.air += (float(airborne) - self.air) * blend
         self.land *= exp(-12 * dt)
-        self.phase += min(21, speed * 4.1) * dt * (1 - self.air)
+        self.phase += min(21, speed * (5.8 if patrol else 4.1)) * dt * (1 - self.air)
         walk = hypot(self.forward, self.side) * (1 - self.air)
         step = sin(self.phase) * (1 - self.air)
         run = ease((speed - 4) / 3)
@@ -108,17 +112,24 @@ class Motion:
         )
         draw = self.draw if bow else 0
         # Transfer weight from the rear foot into the cut, then recover.
-        twist = 24 * wind - 29 * cut + 6 * step * self.forward - 12 * draw
+        style = gear.combo if hero else body.cut
+        twist = (
+            (24 * wind - 29 * cut) * (1, -1, 0.28)[style]
+            + 6 * step * self.forward
+            - 12 * draw
+        )
+        evade = sin(pi * combat.player.evade / cfg.QUICKSTEP_DURATION) if hero else 0
         lean = (
             (5 + 4 * run) * self.forward
-            + 9 * cut
+            + (19 if style == 2 else 9) * cut
+            + 17 * evade
             + 6 * brace
             - 14 * hit
             + 9 * self.land
         )
         bob = 0.012 * breath + (0.032 + 0.021 * run) * walk * cos(2 * self.phase)
-        bob -= 0.09 * self.land + 0.045 * hit + 0.035 * (brace + wind)
-        shift = 0.026 * step * walk
+        bob -= 0.19 * evade + 0.09 * self.land + 0.045 * hit + 0.035 * (brace + wind)
+        shift = 0.026 * step * walk + 0.08 * cut * (-1 if style == 1 else 1)
         chest = Vec3(shift, bob, 0.009 * lean)
         body.model.setHpr(-twist, -lean, 3 * step * walk + 7 * hit)
         body.model.setPos(shift, bob, 0.009 * lean - 0.55 * sin(radians(lean)))
@@ -142,6 +153,9 @@ class Motion:
         if bow:
             right = -15 - 60 * draw - body.right_arm.rotation_x
             left = -75 * draw
+            if patrol:
+                left -= swing
+                right += swing * 0.55
         for arm, hand, item, pitch, sign in (
             (body.left_arm, body.left_hand, gear.shield, left, -1),
             (
@@ -153,7 +167,7 @@ class Motion:
             ),
         ):
             # Keep the live sword exactly on its sampled damage arc.
-            if sign == 1 and attack:
+            if sign == 1 and (attack or (not hero and body.blade_guard)):
                 arm.model.clearTransform()
                 item.visual.clearTransform()
                 continue

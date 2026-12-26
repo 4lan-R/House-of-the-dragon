@@ -1,6 +1,6 @@
 """Handheld voxel weapons and reusable training targets."""
 
-from math import ceil, cos, radians, sin
+from math import atan2, ceil, cos, degrees, hypot, radians, sin
 
 from ursina import Entity, Vec3, camera, color
 
@@ -68,6 +68,10 @@ class Arsenal:
         self.shield.enabled = self.sword.enabled
         self.guard_held = False
         self.swing = 0
+        self.combo = -1
+        self.chain_time = self.parry_time = 0
+        self.queued = False
+        self.approach = None
         self.motion.reset()
 
     @property
@@ -130,7 +134,40 @@ class Arsenal:
         play("impact", target.position, rate=0.83 if melee else 1)
         self.hits += 1
 
+    def opponent(self, yaw, target):
+        if target is not None and target.enabled and target.hp and not target.waiting:
+            return target
+        body = self.player.body
+        facing = Vec3(sin(radians(yaw)), 0, cos(radians(yaw)))
+        candidates = []
+        for npc in self.player.collisions.actors:
+            if not npc.enabled or not npc.hp or npc.waiting:
+                continue
+            delta = npc.position - body.position
+            if delta.length() < 2.85 and delta.normalized().dot(facing) > 0.84:
+                candidates.append(npc)
+        return min(
+            candidates,
+            key=lambda n: (n.position - body.position).length(),
+            default=None,
+        )
+
+    def deflected(self):
+        # Give the defender the initiative. Aeron can still block or evade.
+        self.queued = False
+        self.chain_time = 0
+        self.cooldown = max(self.cooldown, 0.56)
+
     def attack(self, yaw: float, target=None):
+        if (
+            self.swing
+            and self.chain_time
+            and self.swing <= 0.23
+            and self.combo < 2
+            and not self.guard_held
+        ):
+            self.queued = True
+            return
         if self.guarding or self.cooldown > 0 or (self.bow.enabled and self.ammo == 0):
             return
         cost = SWORD_COST if self.sword.enabled else BOW_COST
@@ -139,6 +176,9 @@ class Arsenal:
         self.player.body.rotation_y = yaw
         self.cooldown = SWING[-1][0] if self.sword.enabled else cfg.BOW_DELAY
         if self.sword.enabled:
+            self.combo = (self.combo + 1) % 3 if self.chain_time else 0
+            self.chain_time = 0.82
+            self.approach = self.opponent(yaw, target)
             self.cut_targets.clear()
             self.swing = self.cooldown
             self.swing_yaw = yaw
@@ -190,17 +230,34 @@ class Arsenal:
         return None
 
     def slash(self, dt: float):
-        self.player.body.rotation_y = self.swing_yaw
         start = SWING[-1][0] - self.swing
         duration = min(dt, self.swing)
         self.swing -= duration
+        body = self.player.body
+        npc = self.approach
+        if start < SWING[1][0] and npc and npc.hp and not npc.waiting:
+            delta = npc.position - body.position
+            distance = hypot(delta.x, delta.z)
+            if distance < 2.85 and abs(delta.y) < 1:
+                self.swing_yaw = degrees(atan2(delta.x, delta.z))
+                step = min(
+                    max(0, distance - 1.36), min(duration, SWING[1][0] - start) * 5.4
+                )
+                dest = body.position + delta.normalized() * step
+                world = self.player.collisions
+                if (
+                    world.walkable(dest.x, dest.z, body.y)
+                    and abs(world.clearance(dest.x, dest.z, body.y)[0] - body.y) < 0.1
+                ):
+                    body.x, body.z = dest.x, dest.z
+        body.rotation_y = self.swing_yaw
         if start < SWING[1][0] <= start + duration:
             play("swing")
         # Sample the blade between frames to catch thin targets during fast cuts.
         steps = max(1, ceil(duration * 120))
         for i in range(1, steps + 1):
             t = start + duration * i / steps
-            grip, axis = self.motion.blade(t)
+            grip, axis = self.motion.blade(t, self.combo)
             if SWING[1][0] <= t <= SWING[3][0]:
                 for j in range(3, 21):
                     point = grip + axis * (j * 0.06)
@@ -219,6 +276,8 @@ class Arsenal:
                 if dummy.flash <= 0:
                     dummy.color = color.white
                     dummy.alpha = dummy.opacity
+        self.chain_time = max(0, self.chain_time - dt)
+        self.parry_time = max(0, self.parry_time - dt)
         self.cooldown = max(0, self.cooldown - dt)
         self.motion.tick(self.guarding, self.cooldown, dt)
         if self.bow.enabled or self.guarding:
@@ -227,6 +286,11 @@ class Arsenal:
             self.advance_bolt(dt)
         if self.swing > 0:
             self.slash(dt)
+            if self.queued and self.swing <= 0.065:
+                self.queued = False
+                if not self.guard_held and self.player.stamina >= SWORD_COST:
+                    self.cooldown = self.swing = 0
+                    self.attack(yaw, self.approach)
         for target in self.targets:
             if not target.enabled:
                 target.respawn -= dt

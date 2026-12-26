@@ -22,6 +22,7 @@ BUILDINGS = {
     "gate_tower": "#594255",
     "wall": "#695260",
     "gate": "#695260",
+    "wall_stairs": "#e7bc75",
     "city_wall": "#574656",
     "stall": "#ae5142",
     "well": "#467b88",

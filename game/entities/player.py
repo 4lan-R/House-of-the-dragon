@@ -20,6 +20,8 @@ class Player:
         self.speed_y = 0
         self.health = settings.MAX_HEALTH
         self.stamina = float(settings.MAX_STAMINA)
+        self.evade = self.evade_delay = 0
+        self.evade_pending = False
         self.exhausted = False
         self.recovery_delay = 0.0
 
@@ -37,7 +39,49 @@ class Player:
         if self.health and abs(self.body.y - floor) < 0.00001:
             self.speed_y = JUMP_SPEED
 
+    def quickstep(self, controls, yaw, dt):
+        self.evade_delay = max(0, self.evade_delay - dt)
+        if self.evade_pending:
+            self.evade_pending = False
+            if (
+                not self.evade_delay
+                and not self.speed_y
+                and self.spend_stamina(settings.QUICKSTEP_COST)
+            ):
+                self.evade = settings.QUICKSTEP_DURATION
+                self.evade_delay = 0.65
+                x, z = controls.right, controls.forward
+                if not (x or z):
+                    z = -1
+                c, s = cos(radians(yaw)), sin(radians(yaw))
+                self.direction = (
+                    (x * c + z * s) / hypot(x, z),
+                    (z * c - x * s) / hypot(x, z),
+                )
+        if not self.evade:
+            return False
+        # Ease out. Each substep must remain on solid ground.
+        after = max(0, self.evade - dt)
+        travel = 2.25 * (self.evade**2 - after**2) / settings.QUICKSTEP_DURATION**2
+        self.evade = after
+        self.body.rotation_y = yaw
+        while travel > 0:
+            step = min(0.1, travel)
+            travel -= step
+            x = self.body.x + self.direction[0] * step
+            z = self.body.z + self.direction[1] * step
+            y = self.body.y
+            if (
+                not self.collisions.walkable(x, z, y)
+                or abs(self.collisions.clearance(x, z, y)[0] - y) > 0.1
+            ):
+                break
+            self.body.position = (x, y, z)
+        return True
+
     def move(self, controls: Controls, yaw: float, dt: float) -> None:
+        if self.quickstep(controls, yaw, dt):
+            return
         player = self.body
         a, b = controls.right, controls.forward
         s, c = sin(radians(yaw)), cos(radians(yaw))

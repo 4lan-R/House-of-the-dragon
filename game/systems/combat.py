@@ -35,15 +35,23 @@ class Combat:
             npc.position = npc.home
             npc.rotation_y = 180
             npc.max_hp = (
-                cfg.TRAINER_HP if npc is self.encounter.trainer else cfg.SOLDIER_HP
+                cfg.TRAINER_HP
+                if npc is self.encounter.trainer
+                else (cfg.ARCHER_HP if npc.bow else cfg.SOLDIER_HP)
             )
             npc.hp = npc.max_hp
             npc.delay = (
-                cfg.ARCHER_FIRST_SHOT + i * cfg.ARCHER_SHOT_SPACING if npc.bow else 0
+                cfg.ARCHER_FIRST_SHOT
+                + (i % 4 if hasattr(npc, "wall_axis") else i) * cfg.ARCHER_SHOT_SPACING
+                if npc.bow
+                else 0
             )
             npc.attack_time = 0
+            npc.blade_guard = False
             if npc is self.encounter.trainer:
                 npc.reset_duel()
+            npc.cut = npc.next_cut = 0
+            npc.connected = False
             npc.seek_shot = False
             npc.retreating = False
             if npc.sword:
@@ -59,6 +67,7 @@ class Combat:
             if npc.waiting or not npc.hp:
                 continue
             npc.attack_time = 0
+            npc.blade_guard = False
             if npc is self.encounter.trainer:
                 npc.reset_duel()
             if npc.sword:

@@ -5,7 +5,7 @@ from ursina import Entity, scene, time
 from game.core.audio import WorldAudio
 from game.core.input import Controls, read_controls
 from game.core.level import Level
-from game.core.settings import MAX_DT
+from game.core.settings import MAX_DT, PARRY_WINDOW
 from game.entities.character.defeat import Defeat
 from game.entities.character.dragon_defeat import DragonDefeat
 from game.entities.embers import Embers
@@ -183,6 +183,14 @@ class Game(Entity):
             self.ride.input(self, key)
         elif key == "e" and self.player.health and self.ride and self.ride.mount(self):
             return
+        elif key == "c" and self.player.health and not self.weapons.swing:
+            self.player.evade_pending = True
+        elif (self.player.evade or self.player.evade_pending) and key in (
+            "space",
+            "x",
+            "z",
+        ):
+            return
         elif key == "space":
             self.player.jump()
         elif key in ("1", "2") and self.player.health:
@@ -195,7 +203,11 @@ class Game(Entity):
         elif key == "x" and self.player.health:
             self.weapons.attack(self.heading(), self.target)
         elif key in ("z", "z up"):
+            if key == "z" and not self.weapons.guard_held and not self.weapons.swing:
+                self.weapons.parry_time = PARRY_WINDOW
             self.weapons.guard_held = key == "z" and self.weapons.sword.enabled
+            if self.weapons.guard_held:
+                self.weapons.queued = False
         elif key == "o" and self.player.health:
             if self.target is not None:
                 self.set_target(None)
@@ -253,9 +265,15 @@ class Game(Entity):
         if self.menu.page:
             return
         dt = min(dt, MAX_DT)
+        if self.combat.damage.hit_stop:
+            self.combat.damage.hit_stop = max(0, self.combat.damage.hit_stop - dt)
+            return
         if self.ride and self.ride.active:
             if self.level.school and self.ride.phase != "landing":
                 self.combat.encounter.patrol(self.player, dt)
+                # The rider has a saddle pose, but city patrols still need their gait.
+                for motion in self.motions[1:]:
+                    motion.update(self.combat, dt)
                 for resident in self.player.collisions.residents:
                     resident.walk(self.player.body, dt)
                 for i, dragon in enumerate(self.level.school.dragons):
@@ -356,7 +374,24 @@ class Game(Entity):
             self.view.frame_drill(school)
         else:
             reaction = school and (school.greeting.elapsed or school.threat)
-            self.view.follow(position, dt, encounter=bool(reaction))
+            proximity = 0
+            if self.combat.encounter.active and self.weapons.sword.enabled:
+                opponent = self.weapons.opponent(self.view.yaw, self.target)
+                if opponent:
+                    limit = 4.6 if self.target else 2.85
+                    proximity = max(
+                        0,
+                        min(
+                            1, (limit - (opponent.position - position).length()) / 1.05
+                        ),
+                    )
+            self.view.follow(
+                position,
+                dt,
+                encounter=bool(reaction),
+                proximity=proximity,
+                locked=self.target is not None,
+            )
         self.minimap.refresh(self.level, self.player.body, dt)
         update_bars(self.health_bars, dt)
 
@@ -369,7 +404,9 @@ class Game(Entity):
             self.hud.location(self.level.school.status(self.player.body))
             return
         if city:
-            outside = max(abs(position.x), abs(position.z)) > lower_ward.WALL
+            outside = max(
+                abs(position.x), abs(position.z)
+            ) > lower_ward.WALL and not kings_landing.on_ramparts(position)
             name = lower_ward.NAME if outside else kings_landing.NAME
             if self.hud.label.text != name.upper():
                 self.hud.label.text = name.upper()

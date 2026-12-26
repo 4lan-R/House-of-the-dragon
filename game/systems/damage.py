@@ -20,6 +20,7 @@ class Damage:
         self.falls = {}
         self.recoil = {}
         self.grace = 0
+        self.hit_stop = 0
 
     def reset(self):
         for fall in self.falls.values():
@@ -28,6 +29,7 @@ class Damage:
         self.clear_pixels()
         self.recoil.clear()
         self.grace = 0
+        self.hit_stop = 0
 
     def clear_pixels(self):
         for bit in self.pixels:
@@ -116,6 +118,19 @@ class Damage:
             play("block", npc.position, rate=0.9)
             self.splash(npc.shield.world_position, blocked=True)
             return False
+        if melee and not sparring and npc.blade_guard and npc not in self.recoil:
+            incoming = (self.player.body.position - npc.position).normalized()
+            if incoming.dot(npc.forward) >= cfg.GUARD_DOT:
+                npc.blade_guard = False
+                npc.delay = 0
+                self.weapons.deflected()
+                self.hit_stop = 0.055
+                self.splash(npc.sword.world_position, blocked=True)
+                play("block", npc.position, rate=1.08)
+                sword_pose(npc, npc.sword, 0)
+                return False
+        if melee:
+            self.hit_stop = 0.045
         npc.hp = max(1 if sparring else 0, npc.hp - amount)
         self.splash(npc.position + Vec3(0, 1.1, 0), blocked=sparring)
         if sparring:
@@ -137,21 +152,53 @@ class Damage:
             cfg.MELEE_PUSH if melee else cfg.RANGED_PUSH,
         )
         npc.attack_time = 0
-        npc.delay = max(npc.delay, cfg.STAGGER_TIME)
+        # A swordsman recovers into a short guard after a close hit.
+        # A well-timed player parry still earns a full opening.
+        npc.blade_guard = bool(melee and npc.sword)
+        npc.delay = (
+            cfg.STAGGER_TIME if npc.blade_guard else max(npc.delay, cfg.STAGGER_TIME)
+        )
         if npc.sword:
             sword_pose(npc, npc.sword, 0)
         return True
 
-    def hit_hero(self, source, damage, *, sparring=False, ranged=False, push_scale=1):
+    def hit_hero(
+        self,
+        source,
+        damage,
+        *,
+        sparring=False,
+        ranged=False,
+        push_scale=1,
+        attacker=None,
+    ):
+        if attacker is not None and self.player.evade > 0.055:
+            return
         hero = self.player.body
         incoming = Vec3(source.x, 0, source.z).normalized()
         blocked = self.weapons.try_block(incoming)
         if blocked:
-            if sparring:
+            parry = attacker is not None and self.weapons.parry_time > 0
+            if parry:
+                self.weapons.parry_time = 0
+                self.hit_stop = 0.075
+                attacker.attack_time = 0
+                attacker.delay = 1.05
+                sword_pose(attacker, attacker.sword, 0)
+                self.push(attacker, incoming, 0.46)
+                if sparring:
+                    attacker.counter = False
+                    attacker.exposed = 1.36
+                self.splash(attacker.sword.world_position, blocked=True)
+            elif sparring:
                 trainer = self.encounter.trainer
                 trainer.exposed = 1.12
                 self.push(trainer, incoming, 0.22)
-            play("block", rate=1.18 if ranged else 1)
+            play(
+                "block",
+                rate=1.38 if parry else 1.18 if ranged else 1,
+                gain=1.4 if parry else 1,
+            )
         else:
             if self.grace > 0:
                 return

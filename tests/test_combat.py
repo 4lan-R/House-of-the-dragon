@@ -18,7 +18,9 @@ class Fighter:
         self.bow = bow
         self.shield = shield
         self.enabled = True
-        self.hp = cfg.TRAINER_HP if shield else cfg.SOLDIER_HP
+        self.hp = (
+            cfg.TRAINER_HP if shield else (cfg.ARCHER_HP if bow else cfg.SOLDIER_HP)
+        )
         self.position = Vec3(0, 0, 0)
 
 

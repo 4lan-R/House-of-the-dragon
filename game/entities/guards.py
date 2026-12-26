@@ -30,7 +30,7 @@ def guard_style(index: int) -> Appearance:
 
 
 class Guard(Character):
-    def __init__(self, parent, index, x, z, surface=ground):
+    def __init__(self, parent, index, x, z, surface=ground, *, archer=None):
         y = surface(x, z)
         super().__init__(
             guard_style(index),
@@ -39,7 +39,7 @@ class Guard(Character):
             position=(x, y, z),
             rotation_y=180,
         )
-        arm_sentry(self, archer=index % 2 == 1)
+        arm_sentry(self, archer=index % 2 == 1 if archer is None else archer)
 
 
 def castle_guard(world):

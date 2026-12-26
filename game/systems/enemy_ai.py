@@ -7,6 +7,7 @@ from ursina import Vec3
 from game.core import settings as cfg
 from game.core.audio import play
 from game.entities.character.animations import SWING, archer_pose, sword_pose
+from game.systems.city_watch import wall_step
 from game.systems.collision import update_hitbox
 from game.systems.projectiles import launch_arrow
 from game.systems.pursuit import Pursuit
@@ -30,6 +31,9 @@ class EnemyAI:
     def tick(self, squad, dt):
         hero = self.player.body
         self.paths.track(hero)
+        # Stagger nearby windups so a group leaves room to read each cut.
+        winding = any(n.attack_time and n.attack_time < 0.28 for n in squad if n.hp)
+
         for npc in squad:
             if not npc.enabled or not npc.hp or not self.player.health:
                 continue
@@ -37,18 +41,26 @@ class EnemyAI:
                 continue
             delta = hero.position - npc.position
             distance = hypot(delta.x, delta.z)
-            if not npc.attack_time:
+            if not npc.attack_time and not npc.blade_guard:
                 npc.rotation_y = degrees(atan2(delta.x, delta.z))
             npc.delay = max(0, npc.delay - dt)
             sparring = npc is self.damage.encounter.trainer
+            if npc.blade_guard and not npc.delay:
+                npc.blade_guard = False
+                sword_pose(npc, npc.sword, 0)
             if sparring:
                 npc.prepare(dt, distance)
             aim = hero.position + Vec3(0, 1, 0)
             if npc.bow:
                 self.archer(npc, hero, aim, distance, dt)
+            elif npc.blade_guard and npc.delay:
+                sword_pose(npc, npc.sword, SWING[1][0], 1)
+                npc.sword.rotation = (39, -65, -14)
+                if distance > 1.45:
+                    self.step(npc, hero, npc.forward, dt * 2.1)
             elif npc.attack_time:
                 before = npc.attack_time
-                speed = cfg.NPC_SWING_SPEED
+                speed = 0.5 if before < SWING[1][0] else cfg.NPC_SWING_SPEED
                 if sparring and before < SWING[2][0]:
                     speed = (
                         0.69
@@ -58,22 +70,28 @@ class EnemyAI:
                     if distance > 1.28 and before >= SWING[1][0]:
                         self.step(npc, hero, npc.forward, dt * 2.5)
                         delta = hero.position - npc.position
-                        distance = hypot(delta.x, delta.z)
                 npc.attack_time += dt * speed
                 if before < SWING[1][0] <= npc.attack_time:
                     play("swing", npc.position, rate=0.92)
-                sword_pose(npc, npc.sword, min(npc.attack_time, SWING[-1][0]))
-                if (
-                    before < SWING[2][0] <= npc.attack_time
-                    and distance <= cfg.NPC_REACH
-                    and abs(delta.y) < 1.4
-                    and delta.dot(npc.forward) > 0.45 * distance
-                    and self.clear_line(npc.position + Vec3(0, 1, 0), aim)
-                ):
+                contact = False
+                if before < 0.255 and npc.attack_time >= 0.135 and not npc.connected:
+                    # Sweep the actual blade through the hero's vertical capsule.
+                    samples = max(1, ceil((npc.attack_time - before) * 120))
+                    for i in range(1, samples + 1):
+                        t = before + (npc.attack_time - before) * i / samples
+                        if 0.135 <= t <= 0.255:
+                            sword_pose(npc, npc.sword, t, npc.cut)
+                            if self.touches(npc, hero):
+                                contact = True
+                                break
+                sword_pose(npc, npc.sword, min(npc.attack_time, SWING[-1][0]), npc.cut)
+                if contact and self.clear_line(npc.position + Vec3(0, 1, 0), aim):
+                    npc.connected = True
                     self.damage.hit_hero(
                         -delta,
                         cfg.TRAINER_DAMAGE if sparring else cfg.SOLDIER_DAMAGE,
                         sparring=sparring,
+                        attacker=npc,
                     )
                 if npc.attack_time >= SWING[-1][0]:
                     npc.attack_time = 0
@@ -92,8 +110,26 @@ class EnemyAI:
             ):
                 self.paths.advance(npc, hero, dt)
                 update_hitbox(npc)
-            elif not npc.delay:
+            elif not npc.delay and not winding:
                 npc.attack_time = 0.001
+                npc.connected = False
+                npc.cut = npc.next_cut
+                npc.next_cut = (npc.cut + 1) % 3
+                winding = True
+            elif not sparring and len(squad) > 1:
+                self.step(
+                    npc, hero, npc.right * (1 if npc.home.x >= 0 else -1), dt * 1.25
+                )
+
+    @staticmethod
+    def touches(npc, hero):
+        grip = npc.sword.world_position - hero.position
+        blade = npc.sword.up.normalized() * npc.scale_y
+        for i in range(1, 13):
+            p = grip + blade * (i * 0.1)
+            if 0.03 < p.y < 1.78 and p.x * p.x + p.z * p.z <= 0.49**2:
+                return True
+        return False
 
     def step(self, npc, hero, direction, step):
         point = npc.position + direction * step
@@ -121,7 +157,20 @@ class EnemyAI:
         npc.retreating = distance < (
             cfg.ARCHER_RETREAT_STOP if npc.retreating else cfg.ARCHER_RETREAT_START
         )
-        if npc.retreating:
+        if hasattr(npc, "wall_axis"):
+            # Shift along the parapet for a clear shot without chasing into town.
+            if npc.retreating or npc.seek_shot or distance > cfg.ARCHER_APPROACH:
+                delta = getattr(hero, npc.wall_axis) - getattr(npc, npc.wall_axis)
+                direction = 1 if delta > 0 else -1
+                if npc.retreating:
+                    direction *= -1
+                if abs(delta) < 0.2 and npc.seek_shot:
+                    direction = npc.patrol_dir
+                if abs(delta) > 0.2 or npc.retreating or npc.seek_shot:
+                    wall_step(
+                        npc, self.player, direction * dt * cfg.ARCHER_RETREAT_SPEED, 8
+                    )
+        elif npc.retreating:
             moving = self.paths.retreat(npc, hero, dt)
         elif distance > cfg.ARCHER_APPROACH or (
             npc.seek_shot and distance > cfg.ARCHER_RETREAT_STOP
