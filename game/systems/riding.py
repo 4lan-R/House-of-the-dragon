@@ -112,7 +112,7 @@ class Riding:
         self.phase = "perched"
         self.time = self.speed = self.bank = self.spread = self.warning = 0
         self.start = body.position
-        self.weapon = "2" if g.weapons.bow.enabled else "1"
+        self.weapon = g.weapons.equipped
         self.zoom = g.view.zoom
         g.view.aiming = False
         g.view.pitch = 21

@@ -176,6 +176,22 @@ def run(app, game: Game) -> None:
     assert game.weapons.hits == 1 and game.weapons.swing == 0
     assert not any(e.enabled for e in game.weapons.motion.trail)
     reset()
+    gear = game.weapons
+    for key in ("1", "2"):
+        game.input(key)
+        game.input("z")
+        game.input("h")
+        assert not (gear.sword.enabled or gear.shield.enabled or gear.bow.enabled)
+        assert not game.hud.reticle.enabled and not game.view.aiming
+        assert "UNARMED" in game.hud.loadout.text
+        stamina, ammo = game.player.stamina, gear.ammo
+        game.input("x")
+        game.input("z")
+        assert not (gear.guarding or gear.parry_time or gear.arrows or gear.swing)
+        assert (game.player.stamina, gear.ammo) == (stamina, ammo)
+        game.input("z up")
+        game.input("h")
+        assert gear.equipped == key and game.view.aiming == (key == "2")
     player.position = (-3, 0, -17)
     game.view.pitch = 14
     game.view.follow(player.position, 0.1)
@@ -317,12 +333,60 @@ def run(app, game: Game) -> None:
     assert len(game.guards) == 36 and not game.pit.world.enabled
     assert not game.weapons.targets and not game.trainer
     assert sum(obj.name == "house" for obj, _ in game.view.obstacles) == 84
-    assert sum(obj.name == "throne" for obj, _ in game.view.obstacles) == 1
+    for name in ("throne", "king", "queen"):
+        assert sum(obj.name == name for obj, _ in game.view.obstacles) == 1
+    seats = [bounds for obj, bounds in game.view.obstacles if obj.name == "court_seat"]
+    assert len(seats) == 8 and sum(bounds[0][1] < 0 for bounds in seats) == 5
+    assert (
+        sum(
+            obj.name == "aeron_seat" and bounds[0][0] > 0
+            for obj, bounds in game.view.obstacles
+        )
+        == 1
+    )
     world = game.player.collisions
     assert world.walkable(0, 49, 0) and not world.walkable(12, 61, 0)
     assert not world.walkable(11, 33, 0) and not world.walkable(0, 9, 0)
     for guard in game.guards:
         assert world.walkable(guard.x, guard.z, guard.y, ignore=guard)
+    court = game.level.court
+    assert len(court.people) == 8
+    lords = court.people[:5]
+    assert len({tuple(lord.scale) for lord in lords}) == 5
+    assert lords[0].scale_y > lords[3].scale_y > lords[2].scale_y
+    assert max(lords, key=lambda lord: lord.scale_x) is lords[3]
+    for person in court.people:
+        player.position = (2.4 if person.x > 0 else -2.4, 0, person.z)
+        assert world.walkable(player.x, player.z, player.y)
+        for _ in range(20):
+            speaker = court.tick(player, 0.04)
+            game.hud.court_dialogue(speaker, 0.04)
+        assert speaker is person and person.progress == 1
+        assert game.hud.subtitle.enabled and game.hud.speaker.text == person.name
+        assert (
+            " ".join(
+                [*game.hud.dialogue.text.split(), *" ".join(game.hud.lines).split()]
+            )
+            == person.line
+        )
+        assert not world.walkable(person.standing_x, person.z, 0)
+    # Walk past the other lords without jumping onto the throne steps.
+    player.position = (-2.4, 0, -6)
+    game.view.yaw = 0
+    for _ in range(74):
+        game.tick(Controls(forward=1), 0.04)
+    wolf = court.people[0]
+    assert player.z >= wolf.z and player.y == 0
+    assert (
+        court.active is wolf
+        and game.hud.speaker.text == wolf.name
+        and game.hud.subtitle.enabled
+    )
+    player.position = (2.4, 0, court.people[-1].z - 2.4)
+    for _ in range(20):
+        game.hud.court_dialogue(court.tick(player, 0.04), 0.04)
+    assert not game.hud.subtitle.enabled and all(p.progress == 0 for p in court.people)
+    game.input("r")
     check_patrol(game)
     archers = [g for g in game.guards if g.home.y == 6]
     assert len(archers) == 12

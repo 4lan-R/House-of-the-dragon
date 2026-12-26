@@ -30,7 +30,7 @@ Hold a movement key and press Space to jump onto each higher ledge. You can walk
 
 Sprinting spends stamina. Sword swings cost 12 stamina, bow shots cost 10 and successful blocks cost 15. Holding the shield alone is free. Walk or rest to recover it. After exhaustion, sprinting resumes at 25 stamina. Hard landings reduce health. Press R to restart with full health and stamina.
 
-Press **1** for the sword or **2** for the bow. Aim with the mouse and press **X** to swing or shoot. The sword strikes in front of the camera's heading. You start with 10 arrows. The HUD shows the remaining count. Press R to restart the game with a full quiver. Practice on the red diamond targets near the trail. Each hit increments the counter and the target returns after two seconds.
+Press **1** for the sword or **2** for the bow. Press **H** to put your weapons away or draw the last weapon again. Aim with the mouse and press **X** to swing or shoot. The sword strikes in front of the camera's heading. You start with 10 arrows. The HUD shows the remaining count. Press R to restart the game with a full quiver. Practice on the red diamond targets near the trail. Each hit increments the counter and the target returns after two seconds.
 
 The sword comes with a shield. Hold **Z** to guard against frontal attacks. Release it to swing. Press F in an open area to launch a practice bolt toward yourself. An unblocked bolt costs 10 health.
 

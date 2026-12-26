@@ -8,6 +8,7 @@ from game.entities.trainer import MainTrainer
 from game.systems.city_watch import CityWatch, city_guards
 from game.systems.collision import CollisionWorld
 from game.systems.combat import Combat
+from game.systems.court import Court
 from game.systems.dragon_school import DragonSchool
 from game.systems.waves import Encounter
 from game.ui.enemy_health import EnemyHealth
@@ -21,6 +22,7 @@ class Level:
         self.district = district
         self.world, obstacles = build(district)
         self.obstacles = obstacles
+        self.court = Court(self.world) if district is kings_landing else None
         self.guards = []
         self.gate = None
         if district is kings_landing:
@@ -44,6 +46,8 @@ class Level:
             limit = max(limit, dragon_pit.CENTERS[-1] + dragon_pit.RADIUS)
             self.school = DragonSchool(self.world, obstacles)
         self.collisions = CollisionWorld(obstacles, surface=surface, limit=limit)
+        if self.court:
+            self.collisions.courtiers = self.court.people
         if district:
             self.collisions.school = self.school
             self.gate = Gate(self.collisions.gate, district.GATE_SIGN, district.LIMIT)

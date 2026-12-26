@@ -110,6 +110,8 @@ class Game(Entity):
         if self.ride:
             self.ride.reset()
             self.player.body.rotation = (0, 0, 0)
+        if self.level.court:
+            self.level.court.reset()
         self.combat.reset()
         self.hud.wave.text = ""
         self.hud.reset_dialogue()
@@ -124,7 +126,7 @@ class Game(Entity):
         self.weapons.reset()
         for motion in self.motions:
             motion.reset()
-        self.hud.weapon(self.weapons.bow.enabled, self.weapons.hits, self.weapons.ammo)
+        self.hud.weapon(self.weapons.equipped, self.weapons.hits, self.weapons.ammo)
         self.view.reset()
         self.set_target(None)
         if self.level.district:
@@ -193,17 +195,23 @@ class Game(Entity):
             return
         elif key == "space":
             self.player.jump()
-        elif key in ("1", "2") and self.player.health:
-            self.weapons.equip(key)
+        elif key in ("1", "2", "h") and self.player.health:
+            if key == "h":
+                self.weapons.toggle_holster()
+            else:
+                self.weapons.equip(key)
             self.view.aiming = self.weapons.bow.enabled
             self.view.follow(self.player.body.position, 0)
-            self.hud.weapon(
-                self.weapons.bow.enabled, self.weapons.hits, self.weapons.ammo
-            )
+            self.hud.weapon(self.weapons.equipped, self.weapons.hits, self.weapons.ammo)
         elif key == "x" and self.player.health:
             self.weapons.attack(self.heading(), self.target)
         elif key in ("z", "z up"):
-            if key == "z" and not self.weapons.guard_held and not self.weapons.swing:
+            if (
+                key == "z"
+                and self.weapons.sword.enabled
+                and not self.weapons.guard_held
+                and not self.weapons.swing
+            ):
                 self.weapons.parry_time = PARRY_WINDOW
             self.weapons.guard_held = key == "z" and self.weapons.sword.enabled
             if self.weapons.guard_held:
@@ -327,11 +335,15 @@ class Game(Entity):
             or not self.player.health
         ):
             self.set_target(None)
-        self.hud.update_dialogue(self.combat, dt)
+        if self.level.court and self.player.health:
+            speaker = self.level.court.tick(self.player.body, dt)
+            self.hud.court_dialogue(speaker, dt)
+        else:
+            self.hud.update_dialogue(self.combat, dt)
         label = self.combat.encounter.wave_label
         if self.hud.wave.text != label:
             self.hud.wave.text = label
-        self.hud.weapon(self.weapons.bow.enabled, self.weapons.hits, self.weapons.ammo)
+        self.hud.weapon(self.weapons.equipped, self.weapons.hits, self.weapons.ammo)
         self.hud.vitals(self.player.health, self.player.stamina)
         if not self.player.health:
             body = self.player.body

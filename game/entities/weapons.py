@@ -62,7 +62,13 @@ class Arsenal:
             target.respawn = 0
         self.equip("1")
 
+    def toggle_holster(self):
+        self.equip("" if self.equipped else self.last_weapon)
+
     def equip(self, key: str):
+        self.equipped = key
+        if key:
+            self.last_weapon = key
         self.sword.enabled = key == "1"
         self.bow.enabled = key == "2"
         self.shield.enabled = self.sword.enabled
@@ -159,6 +165,8 @@ class Arsenal:
         self.cooldown = max(self.cooldown, 0.56)
 
     def attack(self, yaw: float, target=None):
+        if not self.equipped:
+            return
         if (
             self.swing
             and self.chain_time

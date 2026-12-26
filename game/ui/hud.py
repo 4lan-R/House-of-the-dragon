@@ -1,5 +1,6 @@
 import json
 import re
+import textwrap
 from math import ceil
 from pathlib import Path
 
@@ -142,9 +143,35 @@ class Hud:
     def reset_dialogue(self):
         self.audio_mix.stop_line()
         self.subtitle.enabled = False
+        self.dialogue.y = -0.015
         self.scene_key = None
         self.lines = []
         self.line_time = 0
+
+    def court_dialogue(self, person, dt):
+        if person is not self.scene_key:
+            self.reset_dialogue()
+            if person:
+                self.scene_key = person
+                self.speaker.text = person.name
+                rows = textwrap.wrap(person.line, 58)
+                self.lines = [
+                    "\n".join(rows[i : i + 2]) for i in range(0, len(rows), 2)
+                ]
+        if not person:
+            return
+        self.line_time -= dt
+        if self.line_time <= 0:
+            self.subtitle.enabled = bool(self.lines)
+            if self.lines:
+                self.dialogue.text = self.lines.pop(0)
+                self.dialogue.y = -0.033
+                for text in (self.speaker, self.dialogue):
+                    for path in text.text_nodes:
+                        node = path.node()
+                        node.setShadow(0.045, 0.045)
+                        node.setShadowColor(1, 0.97, 0.85, 1)
+                self.line_time = max(2.4, len(self.dialogue.text) / 16)
 
     def update_dialogue(self, combat, dt):
         if not combat.player.health:
@@ -182,11 +209,14 @@ class Hud:
         elif self.audio_mix.voice:
             self.audio_mix.stop_line()
 
-    def weapon(self, bow: bool, hits: int, ammo: int) -> None:
-        if self.last_weapon != (bow, hits, ammo):
-            self.last_weapon = (bow, hits, ammo)
-            self.reticle.enabled = bow
-            self.loadout.text = f"{'BOW' if bow else 'SWORD'}     ARROWS  {ammo}/{MAX_ARROWS}     HITS  {hits}"
+    def weapon(self, equipped: str, hits: int, ammo: int) -> None:
+        if self.last_weapon != (equipped, hits, ammo):
+            self.last_weapon = (equipped, hits, ammo)
+            self.reticle.enabled = equipped == "2"
+            label = {"1": "SWORD", "2": "BOW", "": "UNARMED"}[equipped]
+            self.loadout.text = (
+                f"{label}     ARROWS  {ammo}/{MAX_ARROWS}     HITS  {hits}"
+            )
 
     def vitals(self, health: int, stamina: float) -> None:
         self.health.set(health)

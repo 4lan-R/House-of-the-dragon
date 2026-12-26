@@ -2,6 +2,7 @@
 
 from random import Random
 
+from game.world.court import court, monarchs
 from game.world.gate import gatehouse
 
 GATE_SIGN = 1
@@ -84,7 +85,7 @@ def banner(b, x, y, z):
 
 
 def throne(b, finish):
-    # A broad, empty obsidian seat with a stepped fan back and heavy armrests.
+    # A broad obsidian seat with a stepped fan back and heavy armrests.
     for i in range(3):
         b(
             0,
@@ -136,10 +137,11 @@ def castle(b, finish):
             b(x, 3, z, 1.58, 0.28, 1.58, GOLD)
             finish("column")
         for z in (-10, 0, 10):
-            b(s * 5.8, 0, z, 0.68, 1.7, 0.68, DARK)
-            b(s * 5.8, 1.7, z, 1.22, 0.35, 1.22, GOLD)
-            b(s * 5.8, 2.05, z, 0.88, 0.6, 0.88, "ff7929")
-            b(s * 5.8, 2.65, z, 0.44, 0.53, 0.44, "ffe880")
+            x = s * (6.6 if z == 0 else 5.8)
+            b(x, 0, z, 0.68, 1.7, 0.68, DARK)
+            b(x, 1.7, z, 1.22, 0.35, 1.22, GOLD)
+            b(x, 2.05, z, 0.88, 0.6, 0.88, "ff7929")
+            b(x, 2.65, z, 0.44, 0.53, 0.44, "ffe880")
             finish("brazier")
     b(0, 9, -15, 8, 4.6, 1.5, STONE)
     b(0, 13.6, -15, 9, 0.5, 2, TRIM)
@@ -157,6 +159,8 @@ def castle(b, finish):
         b(0, 12.7 + i * 0.83, 1, 28 - i * 3, 0.84, 26 - i * 2, "694256")
     finish("roof")
     throne(b, finish)
+    monarchs(b, finish)
+    court(b, finish)
 
 
 def house(b, finish, rng, x, z):
