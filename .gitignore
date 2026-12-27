@@ -3,3 +3,7 @@ __pycache__/
 .ruff_cache/
 
 .audio-originals/
+
+/build/
+/dist/
+/House of Dragons.spec

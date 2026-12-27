@@ -10,6 +10,7 @@ def main() -> None:
     parser.add_argument(
         "--smoke", action="store_true", help="Run the offscreen gameplay checks"
     )
+    parser.add_argument("--check-launch", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--stats", action="store_true", help="Show frame rate")
     args = parser.parse_args()
     from ursina import Ursina, color, mouse, scene, window
@@ -20,7 +21,7 @@ def main() -> None:
         title=GAME_TITLE,
         borderless=False,
         size=WINDOW_SIZE,
-        window_type="offscreen" if args.smoke else "onscreen",
+        window_type="offscreen" if args.smoke or args.check_launch else "onscreen",
         development_mode=False,
         editor_ui_enabled=False,
     )
@@ -35,9 +36,25 @@ def main() -> None:
         run(app, game)
     else:
         game.begin_prologue()
+        if args.check_launch:
+            game.prologue.advance(0.1)
+            app.graphicsEngine.renderFrame()
+            return
         mouse.locked = True
         app.run()
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+
+    if "--check-launch" in sys.argv:
+        import traceback
+
+        try:
+            main()
+        except Exception as exc:
+            with open("launch-error.txt", "w", encoding="utf-8") as log:
+                traceback.print_exc(file=log)
+            raise SystemExit(1) from exc
+    else:
+        main()

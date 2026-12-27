@@ -12,6 +12,12 @@ Explore Ember Isle, a hand-built voxel valley in Ursina. Find five embers along 
 | **The Founding** | **The Dragon Bond** |
 | ![Three dragons fly in formation over the castle in the prologue](docs/screenshots/founding.jpg) | ![A rider rests a hand on a black dragon's snout as embers rise](docs/screenshots/bond.jpg) |
 
+## Share the Windows game
+
+Double-click `Build Windows ZIP.bat` in this project to build and test `dist\House of Dragons.zip`. The script uses the project's Python 3.11 virtual environment with `requirements-dev.txt` installed. It replaces the previous ZIP only after the extracted EXE renders the opening scene offscreen.
+
+Send the whole ZIP. On a Windows x64 PC, choose **Extract All**, open the extracted **House of Dragons** folder, and double-click **House of Dragons.exe**. Keep the `_internal` folder next to the EXE. Players do not need Python.
+
 ## Run in Windows PowerShell
 
 From the repository root, use Python 3.11. The first two commands set up a fresh checkout.
