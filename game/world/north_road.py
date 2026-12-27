@@ -7,6 +7,7 @@ WEST = 112
 OFFSET = 216
 BEND = FORK - OFFSET
 HALF = 2.5
+ARENA_Z = -78
 LIMIT = abs(BEND) + 9
 
 
@@ -67,7 +68,7 @@ def floor(b, north):
             bank(-11, z, 5)
         for side in (-1, 1):
             for z in range(BEND + 11, -62, 5):
-                if side < 0 or abs(z + 78) > 12:
+                if side < 0 or abs(z - ARENA_Z) > 12:
                     bank(side * 11, z, 4 + z % 3)
         for z in range(BEND + 11, -61):
             for x in range(-10, 11):
@@ -76,7 +77,13 @@ def floor(b, north):
                     if abs(x) <= 2
                     else ("dceaf6", "e4effb")
                 )
-                b(x, -1, z, 1, 1, 1, tint)
+                # The arena spur owns these tiles. Leave the main road intact.
+                if x > HALF and abs(z - ARENA_Z) < HALF:
+                    continue
+                # Clip the last half tiles at the arena and town foundations.
+                width = 0.5 if x == 10 and abs(z - ARENA_Z) < 9 else 1
+                depth = 0.5 if z == -62 else 1
+                b(x - (1 - width) / 2, -1, z - (1 - depth) / 2, width, 1, depth, tint)
 
 
 def scenery(b, finish, north):
@@ -110,7 +117,7 @@ def scenery(b, finish, north):
             )
         if north:
             for z in range(BEND + 10, -62, 4):
-                if s < 0 or abs(z + 78) > 4:
+                if s < 0 or abs(z - ARENA_Z) > 4:
                     pine(s * 6.5, z, 6 + z % 4)
             for z in range(BEND + 10, -61, 12):
                 torch(b, finish, s * 3.2, z)

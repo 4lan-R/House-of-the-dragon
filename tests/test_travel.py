@@ -112,3 +112,29 @@ class TravelTests(TestCase):
 
         for x, z in TILES:
             self.assertIs(sector(x, z), kings_landing, (x, z))
+
+    def test_arena_spurs_do_not_share_a_surface_with_the_road(self):
+        from random import Random
+
+        from game.world.catalog import WORLDS
+        from game.world.regions import REGIONS
+
+        for region in REGIONS:
+            surfaces = []
+
+            def collect(x, y, z, w, h, d, tint, surfaces=surfaces):
+                if abs(y + h) < 1e-6:
+                    surfaces.append((x, z, w, d, tint))
+
+            WORLDS[region].floor(collect, Random(10))
+            (spur,) = [box for box in surfaces if box[-1] == "b8a68c"]
+            x, z, w, d, _ = spur
+            for box in surfaces:
+                if box is spur:
+                    continue
+                a, b, width, depth, _ = box
+                self.assertFalse(
+                    2 * abs(x - a) < w + width - 1e-6
+                    and 2 * abs(z - b) < d + depth - 1e-6,
+                    (region.NAME, box),
+                )

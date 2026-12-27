@@ -145,7 +145,7 @@ def sector(x, z):
 
 
 def yard(region):
-    return (20, -78) if region is winterfell else region.xy(17, -44)
+    return (20, north_road.ARENA_Z) if region is winterfell else region.xy(17, -44)
 
 
 MASTERS = ("Harl Snow", "Roland Hill", "Alar Stone", "Corlys Waters", "Bryce Storm")
@@ -156,17 +156,21 @@ def arena_ground(region, x, z):
     cx, cz = yard(region)
     if abs(x - cx) <= 10 and abs(z - cz) <= 9:
         return True
-    u, v = (x, z + 78) if region is winterfell else region.local(x, z)
+    u, v = (x, z - north_road.ARENA_Z) if region is winterfell else region.local(x, z)
     return 0 <= u <= 20 and abs(v if region is winterfell else v + 44) <= 2.5
 
 
 def arena_floor(region, b):
     cx, cz = yard(region)
     tint = COLORS[REGIONS.index(region)]
+    # Only fill the gap between the main road and the edge of the arena.
     if region is winterfell:
-        b(10, -3, -78, 20, 3, 5, "b8a68c")
+        start, end = north_road.HALF, cx - 10
+        b((start + end) / 2, -3, cz, end - start, 3, 5, "b8a68c")
     else:
-        region.block(b)(9, -4, -44, 18, 4, 5, "b8a68c")
+        start = 3.5  # Half the width of the plank bridge.
+        end = 17 - (9 if region.direction[0] else 10)
+        region.block(b)((start + end) / 2, -4, -44, end - start, 4, 5, "b8a68c")
     b(cx, -6, cz, 20, 6, 18, "67534b")
     for i in range(-10, 10):
         for j in range(-9, 9):
