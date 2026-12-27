@@ -43,7 +43,7 @@ CONTROLS = (
     ("Esc", "Pause / Resume", "F", "Guard drill"),
     ("M", "Maps", "R", "Restart"),
     ("E", "Mount / Dismount", "Shift", "Gallop"),
-    ("E", "Mount dragon", "F", "Land"),
+    ("X / Z", "Fire / Claws", "F", "Land"),
     ("Space", "Take off / Rise", "Ctrl", "Descend"),
     ("W / S", "Walk / Fly / Brake", "A / D", "Turn / Bank"),
     ("Mouse", "Steer dragon", "Shift", "Boost"),

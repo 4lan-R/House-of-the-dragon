@@ -132,16 +132,25 @@ The first two pits each house two wyverns facing opposite directions across a wi
 
 Stand near a staff-carrying trainer on a gold-edged platform and press **E**. Each trainer signals a different drill. The drills are bowing, spreading wings and breathing fire into the air. The drills are harmless and repeatable. Valerion will approach you when you enter its sight. A keeper steps in with a staff. The other four defend their space. Back away immediately if a warning appears. Solflare and Zyrax alternate three claw swipes up close. Face them and hold **Z** with the sword equipped to block, or move out of reach. Karaxes and Melys deliver a lethal bite, lift the hero and lower him before releasing him. Fire reaches up to 8 units from a provoked dragon. Sidestep after it starts breathing fire to leave the stream. A landed arrow or sword hit makes the dragon breathe skyward. If you dodge a committed attack or escape, it turns on the keepers and sweeps fire across the ring. Four reinforcements run in with staffs. A survivor takes over the station once the dragon calms. A defeated wyvern rests until restart. Your own dragon is immune to friendly fire. Complete all three to fill the training counter.
 
-| Dragon | Fire damage per second | Burst | Pause |
-| --- | ---: | ---: | ---: |
-| Solflare | 17 | 2.5 s | 2.5 s |
-| Zyrax | 27 | 3 s | 2 s |
-| Karaxes | 36 | 3.5 s | 1.75 s |
-| Melys | 48 | 4 s | 1.5 s |
+| Dragon | Health | Stamina | Fire damage/sec | Burst | Claw damage |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Valerion | 125 | 100 | 25 | 3 s | 30 |
+| Solflare | 150 | 120 | 30 | 3 s | 35 |
+| Zyrax | 225 | 150 | 40 | 4 s | 45 |
+| Karaxes | 300 | 180 | 50 | 5 s | 60 |
+| Melys | 400 | 220 | 65 | 6 s | 80 |
+
+### Mounted combat
+
+Valerion is the rideable dragon. Hold **X** to breathe fire and move the mouse to steer the stream. Release **X** to stop. Fire reaches up to 15 blocks from the mouth and costs 20 stamina per second. A burst lasts up to three seconds. Wait five seconds after the burst before firing again.
+
+Tap **Z** to swipe once for 10 stamina. On the ground, face an enemy within three blocks. In flight, skim directly over a target at three blocks or lower. Claws have a one-second cooldown. You can attack while perched or flying, including while hovering.
+
+Boosting and attacks share the blue bar under Valerion's health. Stamina recovers at 10 per second after three seconds without attacking, provided you are not boosting. On foot, **X** and **Z** retain their weapon controls.
 
 ### Riding Valerion
 
-Approach the black wyvern on the first terrace while the pit is calm. Press **E** beside Valerion to mount. Hold **W** to walk forward or **S** to back up. Steer with the mouse while walking or turn in place with **A/D**. Press **Space** to take off in open space. Steer with the mouse or bank with **A/D**. Hold **W** to fly, release to hover, or press **S** to brake faster. **Space** climbs and **Ctrl** descends. Hold **Shift** while flying forward to boost. Cruising restores Valerion?s stamina.
+Approach the black wyvern on the first terrace while the pit is calm. Press **E** beside Valerion to mount. Hold **W** to walk forward or **S** to back up. Steer with the mouse while walking or turn in place with **A/D**. Press **Space** to take off in open space. Steer with the mouse or bank with **A/D**. Hold **W** to fly, release to hover, or press **S** to brake faster. **Space** climbs and **Ctrl** descends. Hold **Shift** while flying forward to boost. Cruising restores Valerion's stamina.
 
 Fly freely over land and water inside the world boundary. The minimap zooms out and the purple line points directly to your waypoint. Climb above peaks before crossing them. Look for snowcaps near Winterfell, pale spires near the Eyrie, rust-colored mesas near Casterly Rock, white sea cliffs near High Tide, dark crags near Storm's End and ember-red peaks near the Dragon Pit. Press **F** above clear ground, a house, a cottage or the castle roof to land. Valerion lines up with the roof ridge automatically. Press **E** to dismount. Flight tops out two units above the tallest tower flag. Valerion waits there until you remount or restart. Restarting returns him to the Dragon Pit.
 

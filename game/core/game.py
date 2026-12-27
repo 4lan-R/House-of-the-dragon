@@ -270,7 +270,9 @@ class Game(Entity):
 
     def update_mount_health(self):
         if self.ride and self.ride.active:
-            self.hud.mount_health(self.ride.dragon, dragon=True)
+            self.hud.mount_health(
+                self.ride.dragon, dragon=True, energy=self.ride.energy
+            )
         else:
             self.hud.mount_health(
                 self.player.body.mount if self.player.health else None
@@ -330,6 +332,10 @@ class Game(Entity):
                     if dragon is not self.ride.dragon and dragon.hp:
                         dragon.pose(self.ride.time + i * 1.7, None, 0, dt)
             self.ride.tick(self, controls, dt)
+            self.combat.damage.tick(dt)
+            self.combat.damage.effects(dt)
+            if self.combat.encounter.active:
+                self.combat.encounter.advance_wave(dt)
             self.update_mount_health()
             update_bars(self.health_bars, dt)
             return

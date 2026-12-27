@@ -37,6 +37,8 @@ def handle_input(game, key: str) -> None:
         if key in ("escape", "space", "enter"):
             game.prologue.finish()
         return
+    if game.ride and game.ride.active and key in ("escape", "m"):
+        game.ride.attacks.stop()
     if key in ("escape", "m"):
         if game.menu.page and (key == "escape" or game.menu.page == "maps"):
             game.menu.close()

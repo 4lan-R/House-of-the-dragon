@@ -8,6 +8,7 @@ from game.core import settings as cfg
 from game.core.audio import play
 from game.entities.character.animations import sword_pose
 from game.entities.character.defeat import Defeat
+from game.systems.burning import Burning
 from game.systems.collision import update_hitbox
 from game.systems.horseback import Unseat
 
@@ -18,6 +19,7 @@ class Damage:
         self.weapons = weapons
         self.encounter = encounter
         self.pixels = []
+        self.burning = Burning()
         self.falls = {}
         self.recoil = {}
         self.jumps = {}
@@ -35,6 +37,7 @@ class Damage:
         self.hit_stop = 0
 
     def clear_pixels(self):
+        self.burning.clear()
         for bit in self.pixels:
             destroy(bit)
         self.pixels.clear()
@@ -58,6 +61,7 @@ class Damage:
             self.pixels.append(bit)
 
     def effects(self, dt):
+        self.burning.tick(dt)
         for body, fall in list(self.falls.items()):
             fall.advance(dt)
             if body is self.player.body:
@@ -132,7 +136,7 @@ class Damage:
         if not self.hit_mount(self.player.body, amount):
             self.player.health = max(0, self.player.health - amount)
 
-    def damage_enemy(self, npc, amount, melee=False):
+    def damage_enemy(self, npc, amount, melee=False, *, fire=False):
         if not self.encounter.engage(npc):
             return False
         sparring = npc is self.encounter.trainer
@@ -153,13 +157,17 @@ class Damage:
                 return False
         if melee:
             self.hit_stop = 0.045
+        if fire:
+            self.burning.ignite(npc.position, npc)
         if self.hit_mount(npc, amount):
-            self.splash(npc.position + Vec3(0, 0.55, 0))
+            if not fire:
+                self.splash(npc.position + Vec3(0, 0.55, 0))
             if not npc.mount:
                 sword_pose(npc, npc.sword, 0)
             return True
         npc.hp = max(1 if sparring else 0, npc.hp - amount)
-        self.splash(npc.position + Vec3(0, 1.1, 0), blocked=sparring)
+        if not fire:
+            self.splash(npc.position + Vec3(0, 1.1, 0), blocked=sparring)
         if sparring:
             if melee and not npc.attack_time:
                 self.push(npc, npc.position - self.player.body.position, 0.27)
@@ -172,6 +180,8 @@ class Damage:
         if not npc.hp:
             self.falls[npc] = Defeat(npc, npc, self.player.collisions)
             self.recoil.pop(npc, None)
+            return True
+        if fire:
             return True
         self.push(
             npc,

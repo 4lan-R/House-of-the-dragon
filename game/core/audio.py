@@ -108,6 +108,7 @@ class WorldAudio:
                 phase = g.prologue.elapsed * 0.68
         elif not g.menu.page and g.player.health:
             if g.ride and g.ride.active:
+                fire = float(g.ride.attacks.firing)
                 if g.ride.spread > 0.6:
                     phase = g.ride.time
             elif g.level.school:

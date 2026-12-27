@@ -751,21 +751,24 @@ def run(app, game: Game) -> None:
     assert school.threat.dragon is gold
     for _ in range(55):
         game.tick(Controls(), 0.04)
-    assert game.player.health == 83 and school.threat.kind == "fire"
+    assert game.player.health == 70 and school.threat.kind == "fire"
     aim = Vec3(school.threat.aim)
     for _ in range(10):
         game.tick(Controls(right=1), 0.04)
     assert school.threat.aim == aim and not school.threat.burning
     safe_hp = game.player.health
-    for _ in range(25):
+    # Wait through the rest of Solflare's three-second burst.
+    for _ in range(40):
         game.tick(Controls(), 0.04)
+        if gold in school.rages:
+            break
     assert game.player.health == safe_hp and school.rages[gold].escaped
     assert school.threat is None
     for _ in range(6):
         game.weapons.strike(gold)
     game.tick(Controls(), 0.04)
     assert gold.hp == 0 and not bars[gold].anchor.enabled
-    for dragon, dps in ((amber, 27), (garnet, 36), (scarlet, 48)):
+    for dragon, dps in ((amber, 40), (garnet, 50), (scarlet, 65)):
         game.start_dragon_pit()
         assert gold.hp == gold.max_hp
         player.position = (
@@ -787,7 +790,7 @@ def run(app, game: Game) -> None:
         game.tick(Controls(), 0.04)
     assert game.hud.defeat.enabled and not any(s.enabled for s in scarlet.fire)
     assert not any(s.enabled for s in scarlet.embers)
-    for dragon, distance, cost in ((gold, 2.65, 21), (amber, 4, 25)):
+    for dragon, distance, cost in ((gold, 2.65, 35), (amber, 4, 45)):
         game.start_dragon_pit()
         player.position = (dragon.x, dragon.y, dragon.z + distance)
         hits = []
@@ -797,7 +800,9 @@ def run(app, game: Game) -> None:
             if game.player.health < hp:
                 hits.append(hp - game.player.health)
                 assert dragon.slash.enabled
-        assert hits == [cost] * 3 and game.player.health > 0
+        assert hits == [cost, cost, 100 - 2 * cost] and game.player.health == 0
+        for _ in range(12):
+            game.tick(Controls(), 0.04)
         assert not dragon.slash.enabled
 
     for dragon in (garnet, scarlet):

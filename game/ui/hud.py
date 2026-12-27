@@ -99,6 +99,12 @@ class Hud:
         ):
             row = Entity(parent=self.mount_panel, enabled=False)
             self.mount_meters.append((row, Meter(row, 0, icon, tint, shine, 100)))
+        self.flight_panel = Entity(parent=self.mount_panel, y=-0.048, enabled=False)
+        tile(self.flight_panel, 0.207, 0, 0, 0.414, 0.048, "#181422")
+        tile(self.flight_panel, 0.207, -0.024, -0.002, 0.414, 0.003, "#99774f")
+        self.dragon_stamina = Meter(
+            self.flight_panel, 0, BOLT, "#3aa4db", "#a5eeff", 100
+        )
         self.defeat = Text(
             text="You fell. Press R to restart",
             origin=(0, 0),
@@ -190,7 +196,11 @@ class Hud:
                 f"{label}     ARROWS  {ammo}/{MAX_ARROWS}     HITS  {hits}"
             )
 
-    def mount_health(self, mount, *, dragon=False):
+    def mount_health(self, mount, *, dragon=False, energy=0):
+        self.flight_panel.enabled = dragon
+        if dragon:
+            self.dragon_stamina.maximum = mount.stats.stamina
+            self.dragon_stamina.set(round(energy, 6))
         self.mount_panel.enabled = mount is not None
         if mount is None:
             return

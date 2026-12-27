@@ -204,9 +204,7 @@ class Threat:
         self.aim = None
         self.burning = False
         size = dragon.scale_x
-        self.burst = (
-            2.5 if size < 0.45 else 3.0 if size < 0.65 else 3.5 if size < 0.8 else 4.0
-        )
+        self.burst = dragon.stats.burst
         self.pause = (
             2.5 if size < 0.45 else 2.0 if size < 0.65 else 1.75 if size < 0.8 else 1.5
         )
@@ -338,13 +336,17 @@ class Threat:
                 return True
         return False
 
-    def flame(self, target, progress, *, extend=True):
+    def mouth(self):
         d = self.dragon
-        mouth = (
+        return (
             d.head.world_position
             + d.head.forward.normalized() * 1.7 * d.scale_x
             - d.head.up.normalized() * 0.56 * d.scale_x
         )
+
+    def flame(self, target, progress, *, extend=True):
+        d = self.dragon
+        mouth = self.mouth()
         line = target - mouth
         # Continue along the committed aim until the stream hits ground or reaches its limit.
         remaining = FIRE_RANGE - hypot(target.x - d.x, target.z - d.z)

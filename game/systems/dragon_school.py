@@ -12,6 +12,7 @@ from game.entities.guards import guard_style
 from game.entities.wyvern import Wyvern
 from game.entities.wyvern_style import BLACK, STYLES
 from game.systems.collision import update_hitbox
+from game.systems.dragon_combat import STATS
 from game.systems.dragon_rage import Rampage
 from game.systems.dragon_reactions import (
     FIRE_RANGE,
@@ -99,8 +100,9 @@ class DragonSchool:
 
     def register(self, dragon, obstacles):
         self.dragons.append(dragon)
-        dragon.max_hp = 25 * round(16 * dragon.scale_x)
-        dragon.fire_dps = int(50 * round(dragon.scale_x, 2) + 0.5)
+        dragon.stats = STATS[dragon.style.label]
+        dragon.max_hp = dragon.stats.health
+        dragon.fire_dps = dragon.stats.fire_dps
         dragon.opacity = 1
         dragon.fade_parts = (
             *dragon.feet,
@@ -282,7 +284,7 @@ class DragonSchool:
                     if self.threat.kind == "claw":
                         damage.hit_hero(
                             dragon.position - body.position,
-                            round(14 + 20 * dragon.scale_x),
+                            dragon.stats.claw,
                             push_scale=0.22,
                         )
                     elif self.threat.kind == "bite":

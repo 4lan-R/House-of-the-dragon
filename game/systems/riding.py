@@ -4,6 +4,7 @@ from math import cos, floor, radians, sin
 
 from ursina import Vec3
 
+from game.systems.dragon_combat import DragonCombat
 from game.systems.dragon_reactions import turn, update_bounds
 from game.systems.projectiles import clear_arrows
 from game.ui.location import update_location
@@ -61,7 +62,8 @@ class Riding:
             if item.name in ("tower", "roof", "house", "cottage")
         )
         self.active = False
-        self.energy = 100
+        self.attacks = DragonCombat(self.dragon)
+        self.energy = self.dragon.stats.stamina
         self.tired = False
 
     def transfer(self, level):
@@ -85,7 +87,8 @@ class Riding:
             return
         self.transfer(self.home)
         self.active = d.away = d.saddle.enabled = False
-        self.energy = 100
+        self.attacks = DragonCombat(self.dragon)
+        self.energy = self.dragon.stats.stamina
         self.tired = False
         self.home.school.greeting.reset()
         d.rotation = (0, d.facing * 90, 0)
@@ -201,7 +204,9 @@ class Riding:
 
     def input(self, g, key):
         d = self.dragon
-        if key == "space" and self.phase == "perched":
+        if key in ("x", "x up", "z"):
+            self.attacks.input(self, key)
+        elif key == "space" and self.phase == "perched":
             if obstacle_top(self.level.collisions, d.x, d.z) > d.y + 0.01:
                 self.warning = 1.5
                 return
@@ -228,6 +233,9 @@ class Riding:
                 self.warning = 1.5
                 return
             self.active = False
+            self.attacks.stop()
+            self.attacks.swipe = 0
+            d.slash.y = 0
             d.reset_idle()
             d.flying_pose(0, 0, 0, 0)
             update_bounds(d)
@@ -259,9 +267,8 @@ class Riding:
         d = self.dragon
         if self.level.gate:
             self.level.gate.tick(d, dt)
-        self.energy = min(100, self.energy + 9 * dt)
         g.view.yaw = (g.view.yaw + c.right * 100 * dt) % 360
-        if c.forward or c.right:
+        if c.forward or c.right or self.attacks.firing:
             turn(d, g.view.yaw, dt * 0.65)
         target = c.forward * (2.2 if c.forward < 0 else 4)
         self.speed = approach(self.speed, target, dt * 14)
@@ -283,12 +290,7 @@ class Riding:
         self.bank = approach(
             self.bank, max(-24, min(24, error * 1.6 + c.right * 17)), 95 * dt
         )
-        boost = c.running and c.forward > 0 and not self.tired
-        self.energy = approach(
-            self.energy, 0 if boost else 100, dt * (20 if boost else 9)
-        )
-        if self.energy <= 0 or self.energy >= 30:
-            self.tired = self.energy <= 0
+        boost = self.boosting
         target = (27 if boost else 15) if c.forward > 0 else 0
         self.speed = approach(self.speed, target, dt * (42 if c.forward < 0 else 18))
         low = flight_floor(self.level, d.x, d.z) + 2
@@ -307,7 +309,7 @@ class Riding:
 
     def idle(self, dt):
         self.time += dt
-        self.energy = min(100, self.energy + 9 * dt)
+        self.attacks.recover(self, dt)
         self.dragon.pose(self.time, None, 0, dt)
         update_bounds(self.dragon)
 
@@ -318,6 +320,18 @@ class Riding:
         g.view.look(c.look_x, c.look_y)
         if self.phase == "perched" and c.ascend:
             self.input(g, "space")
+        self.boosting = (
+            self.phase == "air"
+            and c.running
+            and c.forward > 0
+            and self.energy > 0
+            and not self.tired
+        )
+        self.attacks.recover(self, dt, self.boosting)
+        if self.attacks.firing:
+            # Carry turns beyond the neck's reach into the body on this same frame.
+            delta = (g.view.yaw - d.rotation_y + 180) % 360 - 180
+            d.rotation_y += delta - max(-55, min(55, delta))
         if self.phase == "air":
             self.fly(g, c, dt)
         else:
@@ -354,6 +368,7 @@ class Riding:
         d.flying_pose(self.time, self.spread, beat, self.bank)
         if self.phase == "perched":
             d.step(self.speed * dt, dt)
+        self.attacks.tick(g, self, dt)
         body = g.player.body
         seat = d.chest.world_position + d.up.normalized() * 0.16
         t = min(1, self.time / 0.4)
@@ -394,6 +409,12 @@ class Riding:
         if self.phase == "air" and not self.warning:
             label = f"ALT {round(height)}    SPEED {round(self.speed)}"
         g.hud.location(label)
-        stats = f"VALERION    STAMINA {int(self.energy)}"
+        fire = (
+            "FIRE" if not self.attacks.fire_delay else f"{self.attacks.fire_delay:.1f}s"
+        )
+        claw = (
+            "CLAW" if not self.attacks.claw_delay else f"{self.attacks.claw_delay:.1f}s"
+        )
+        stats = f"X  {fire}     Z  {claw}"
         if g.hud.loadout.text != stats:
             g.hud.loadout.text = stats
