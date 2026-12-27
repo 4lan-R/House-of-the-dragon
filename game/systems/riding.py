@@ -7,8 +7,8 @@ from ursina import Vec3
 from game.systems.dragon_reactions import turn, update_bounds
 from game.systems.projectiles import clear_arrows
 from game.ui.location import update_location
-from game.world import dragon_pit, forest_trail, kings_landing, lower_ward
-from game.world.layout import LIMIT
+from game.world import dragon_pit, kings_landing, lower_ward
+from game.world.frontier import BOUNDS, ROCKS, absolute
 
 
 def approach(value, target, step):
@@ -16,17 +16,18 @@ def approach(value, target, step):
 
 
 def airspace(level, x, z):
-    if level.collisions.ground(x, z) is not None:
-        return True
-    if level.region:
-        return False
-    if level.district and 90 < x < dragon_pit.CENTER and abs(z) <= 12:
-        return True
-    # Allow flight over the river and the full width of the forest entrance.
-    return (not level.district and max(abs(x), abs(z)) <= LIMIT) or (
-        abs(x) <= forest_trail.HALF_WIDTH
-        and -2 <= z - forest_trail.start(level.district) <= forest_trail.LENGTH + 2
-    )
+    x, z = absolute(level.district, x, z)
+    l, s, r, n = BOUNDS
+    return l <= x <= r and s <= z <= n
+
+
+def flight_floor(level, x, z):
+    a, c = absolute(level.district, x, z)
+    top = obstacle_top(level.collisions, x, z)
+    for u, y, v, w, h, d, _ in ROCKS:
+        if abs(a - u) < w / 2 + 1 and abs(c - v) < d / 2 + 1:
+            top = max(top, y + h)
+    return top
 
 
 def obstacle_top(world, x, z):
@@ -290,14 +291,16 @@ class Riding:
             self.tired = self.energy <= 0
         target = (27 if boost else 15) if c.forward > 0 else 0
         self.speed = approach(self.speed, target, dt * (42 if c.forward < 0 else 18))
-        world = self.level.collisions
-        low = obstacle_top(world, d.x, d.z) + 2
+        low = flight_floor(self.level, d.x, d.z) + 2
         d.y = max(
             low, min(self.ceiling, d.y + dt * 9 * (int(c.ascend) - int(c.descend)))
         )
         angle = radians(d.rotation_y)
         x, z = d.x + self.speed * dt * sin(angle), d.z + self.speed * dt * cos(angle)
-        if airspace(self.level, x, z) and obstacle_top(world, x, z) + 2 <= d.y + 0.001:
+        if (
+            airspace(self.level, x, z)
+            and flight_floor(self.level, x, z) + 2 <= d.y + 0.001
+        ):
             d.x, d.z = x, z
         else:
             self.speed = 0
@@ -366,8 +369,9 @@ class Riding:
             leg.model.setPos(side * 0.31 * t, 0.12 * t, 0.08 * t)
             leg.model.setHpr(0, 30 * t, side * 18 * t)
         g.view.zoom = 8 + self.spread * 3 + self.speed * 0.095
-        g.view.follow(body.position, dt)
-        g.minimap.refresh(g.level, body, dt)
+        flying = self.phase == "air"
+        g.view.follow(body.position, dt, flying=flying)
+        g.minimap.refresh(g.level, body, dt, flying=self.phase == "air")
         label = "NO CLEAR LANDING" if self.warning else self.phase.upper()
         if self.phase == "perched":
             if self.warning:

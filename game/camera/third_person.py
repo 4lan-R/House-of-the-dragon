@@ -49,7 +49,14 @@ class ThirdPersonCamera:
         self.pitch += (max(5, min(50, 22 - slope * 0.55)) - self.pitch) * blend
 
     def follow(
-        self, position: Vec3, dt: float, encounter=False, *, proximity=0, locked=False
+        self,
+        position: Vec3,
+        dt: float,
+        encounter=False,
+        *,
+        proximity=0,
+        locked=False,
+        flying=False,
     ) -> None:
         # Keep the control heading independent of the lock-on camera orbit.
         blend = 1 - exp((-9 if proximity > self.duel else -3.2) * dt)
@@ -80,9 +87,9 @@ class ThirdPersonCamera:
         while distance < zoom:
             point = focus + offset * distance
             h = self.ground(point.x, point.z)
-            if (h is not None and point.y < h + 0.2) or max(
-                abs(point.x), abs(point.z)
-            ) > self.limit:
+            if (h is not None and point.y < h + 0.2) or (
+                not flying and max(abs(point.x), abs(point.z)) > self.limit
+            ):
                 break
             distance += 0.2
         # Pull in immediately at self.obstacles, ease back out as the view clears.

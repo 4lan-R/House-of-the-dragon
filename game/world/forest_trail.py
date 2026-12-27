@@ -8,25 +8,39 @@ from game.world.layout import LIMIT
 from game.world.regions import ROUTES
 from game.world.terrain import ground
 
-LENGTH = 56
+LENGTH = 52
 SOUTH = lower_ward.LIMIT + 2
 NORTH = -LIMIT - 1.5
 OFFSET = SOUTH + LENGTH - NORTH
-HALF_WIDTH = 12
+HALF_WIDTH = 2.5
 
 
 def start(city):
     return SOUTH if city else NORTH - LENGTH
 
 
-def change_map(city, z):
+def on_path(city, x, z):
+    distance = z - start(city)
+    return (
+        -2 <= distance <= LENGTH + 1.5
+        and abs(x - path_center(int(distance))) <= HALF_WIDTH
+    )
+
+
+def change_map(city, x, z):
+    if not on_path(city, x, z):
+        return False
     # Overlap at the midpoint so reversing direction never toggles every frame.
     distance = z - start(city)
     return distance > LENGTH / 2 + 3 if city else distance < LENGTH / 2 - 3
 
 
 def surface(city):
+    from game.world.frontier import bypass
+
     def sample(x, z):
+        if city and bypass(x, z):
+            return 0
         if city and north_road.contains(x, z, False):
             return 0
         if city and max(abs(x), abs(z)) > 90 and any(r.approach(x, z) for r in ROUTES):
@@ -37,11 +51,8 @@ def surface(city):
             return 0
         if not city and max(abs(x), abs(z)) <= LIMIT:
             return ground(x, z)
-        distance = z - start(city)
-        if -2 <= distance <= LENGTH + 1.5:
-            width = 3.4 if distance < 1 or distance > LENGTH - 1 else HALF_WIDTH
-            if abs(x) <= width:
-                return 0
+        if on_path(city, x, z):
+            return 0
         return None
 
     return sample
@@ -66,7 +77,7 @@ def floor(block, city):
             if (
                 not path
                 and rng.random() < 0.09
-                and not (city and x < 0 and abs(z - north_road.FORK) < 3)
+                and not (city and abs(z - north_road.FORK) < 3)
             ):
                 block(x, 0, z, 0.13, 0.24, 0.13, "47713e")
                 block(
@@ -81,7 +92,7 @@ def floor(block, city):
     for side in (-1, 1):
         for i in range(2, LENGTH, 5):
             for j in range(rng.randint(4, 8)):
-                if city and side < 0 and abs(start(city) + i - north_road.FORK) < 11:
+                if city and abs(start(city) + i - north_road.FORK) < 11:
                     continue
                 block(
                     side * (16 + j * 0.5),
@@ -102,7 +113,10 @@ def woodland(block, finish, city):
                 x = side * (4.9 + 3.45 * row + rng.uniform(-0.55, 0.55))
                 z = start(city) + i + rng.uniform(-0.9, 0.9)
                 h = rng.uniform(4.4, 8.2)
-                if city and side < 0 and abs(z - north_road.FORK) < 5:
+                if (
+                    bool(city) != (i < LENGTH // 2)
+                    or abs(SOUTH + z - start(city) - north_road.FORK) < 5
+                ):
                     continue
                 block(x, 0, z, 0.68, h * 0.72, 0.68, "68422c")
                 for j, tint in enumerate(("214938", "256044", "397c4b", "5c9855")):
@@ -110,7 +124,9 @@ def woodland(block, finish, city):
                     block(x, h * (0.39 + j * 0.16), z, w, h * 0.19, w, tint)
                 finish("tree")
     # Paired lanterns guide travelers toward each end of the trail.
-    for i in (0, 14, 28, 42, 55):
+    for i in (*range(0, LENGTH - 6, 14), LENGTH - 1):
+        if bool(city) != (i < LENGTH // 2):
+            continue
         for side in (-1, 1):
             x = path_center(i) + side * 2.7
             z = start(city) + i + 0.5

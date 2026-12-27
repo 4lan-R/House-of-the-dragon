@@ -13,6 +13,7 @@ from game.world import (
     winterfell,
 )
 from game.world.arena import court, standard
+from game.world.frontier import arena_floor, arena_ground, causeways
 from game.world.geometry import build_landscape
 from game.world.regions import REGIONS, ROUTES
 from game.world.structures import build_structures
@@ -36,7 +37,6 @@ class WorldSpec:
 def pit_floor(b, rng):
     build_landscape(b, rng)
     court(b)
-    forest_trail.floor(b, None)
 
 
 def pit_structures(b, finish, rng):
@@ -50,10 +50,9 @@ def city_floor(b, rng):
     kings_landing.paving(b)
     lower_ward.paving(b)
     dragon_pit.floor(b)
-    for route in ROUTES:
-        route.road(b, city=True)
     forest_trail.floor(b, kings_landing)
     north_road.floor(b, False)
+    causeways(b)
 
 
 def city_structures(b, finish, rng):
@@ -69,6 +68,7 @@ def region_floor(region, b, rng):
     region.paving(b)
     if region is winterfell:
         north_road.floor(b, True)
+    arena_floor(region, b)
 
 
 def region_structures(region, b, finish, rng):
@@ -81,7 +81,7 @@ def region_spec(region):
     return WorldSpec(
         partial(region_floor, region),
         partial(region_structures, region),
-        region.ground,
+        lambda x, z: 0 if arena_ground(region, x, z) else region.ground(x, z),
         north_road.LIMIT if region is winterfell else region.LIMIT,
         region.SKY,
         region.FOG,

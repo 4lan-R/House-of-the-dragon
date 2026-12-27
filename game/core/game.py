@@ -1,4 +1,4 @@
-from math import atan2, degrees
+from math import atan2, degrees, exp
 
 from ursina import Entity, color, scene, time, window
 
@@ -17,14 +17,16 @@ from game.ui.enemy_health import update_bars
 from game.ui.hud import Hud
 from game.ui.location import update_location
 from game.ui.menu import PauseMenu
-from game.ui.minimap import Minimap
+from game.ui.minimap import Minimap, chart
 from game.world import (
     dragon_pit,
     kings_landing,
 )
+from game.world.frontier import ORIGIN, yard
 from game.world.layout import ARENA_CENTER
 from game.world.terrain import ground
-from game.world.travel import crossing
+from game.world.travel import crossing, flight_crossing
+from game.world.world import RidgeStream
 
 
 class Game(Entity):
@@ -33,6 +35,7 @@ class Game(Entity):
     def __init__(self):
         super().__init__()
         self.prologue = None
+        self.ridges = RidgeStream()
         self.regions = {}
         self.pit = self.get_level(None)
         self.ride = None
@@ -52,6 +55,16 @@ class Game(Entity):
             self.start_dragon_pit,
             self.start_region,
         )
+        self.menu.airborne = lambda: bool(
+            self.ride and self.ride.active and self.ride.phase == "air"
+        )
+        self.minimap.navigation = self.menu
+        # Prepare the actual scenery once. A crossing only changes the simulation
+        # origin, so the same meshes stay on both sides of the boundary.
+        for district in ORIGIN:
+            region = self.get_level(district)
+            region.prepare(self.player, self.weapons)
+            region.chart = chart(region, 4)
         self.activate(self.pit)
 
     def begin_prologue(self):
@@ -79,6 +92,11 @@ class Game(Entity):
             self.level.world.enabled = False
         self.level = level
         self.weapons.targets = [] if level.district else self.practice_targets
+        ox, oz = ORIGIN[level.district]
+        for district, other in self.regions.items():
+            x, z = ORIGIN[district]
+            other.scenery.parent = level.world
+            other.scenery.position = (x - ox, 0, z - oz)
         level.activate(self.player, self.weapons)
         if level.school and self.ride is None:
             self.ride = Riding(level)
@@ -89,14 +107,35 @@ class Game(Entity):
         self.health_bars = level.bars
         self.motions = level.motions
         self.view = level.view
-        window.color = color.hex("#" + level.spec.sky)
-        scene.fog_color = window.color
-        scene.fog_density = level.spec.fog
+        self.sky_target = color.hex("#" + level.spec.sky)
         if not walking:
             self.reset()
 
+    def atmosphere(self, dt):
+        # Exponential easing also handles a U-turn during a transition.
+        weight = 1 - exp(-dt * 1.45)
+        self.sky = self.sky + (self.sky_target - self.sky) * weight
+        window.color = self.sky
+        scene.fog_color = self.sky
+        airborne = self.ride and self.ride.active and self.ride.phase == "air"
+        target = (68, 172) if airborne else self.level.spec.fog
+        self.fog = tuple(a + (b - a) * weight for a, b in zip(self.fog, target))
+        scene.fog_density = self.fog
+        # Old precipitation stays centered on the traveler as it fades.
+        for other in self.regions.values():
+            weather = other.weather
+            if other is not self.level and weather and weather.intensity:
+                weather.tick(
+                    self.player.body.position - other.scenery.position, dt, leaving=True
+                )
+
     def cross_trail(self, traveler):
-        link = crossing(self.level.district, traveler.x, traveler.z)
+        check = (
+            flight_crossing
+            if self.ride and traveler is self.ride.dragon and self.ride.phase == "air"
+            else crossing
+        )
+        link = check(self.level.district, traveler.x, traveler.z)
         if link is None:
             return False
         destination = link.destination
@@ -108,6 +147,11 @@ class Game(Entity):
         self.motions[0].previous = body.position
         self.view.yaw, self.view.pitch = previous.yaw, previous.pitch
         self.view.zoom, self.view.distance = previous.zoom, previous.distance
+        self.view.shoulder, self.view.duel, self.view.orbit = (
+            previous.shoulder,
+            previous.duel,
+            previous.orbit,
+        )
         self.view.aiming = self.weapons.bow.enabled
         self.set_target(None)
         self.hud.reset_dialogue()
@@ -116,7 +160,8 @@ class Game(Entity):
             self.hud.label.text = destination.NAME.upper()
         else:
             self.hud.score(self.embers.count, len(self.embers.items))
-        self.minimap.refresh(self.level, body)
+        self.ridges.follow(self.level, body)
+        self.minimap.refresh(self.level, body, flying=check is flight_crossing)
         return True
 
     @property
@@ -135,6 +180,15 @@ class Game(Entity):
         self.start_region(kings_landing)
 
     def reset(self) -> None:
+        for other in self.regions.values():
+            if other.weather:
+                other.weather.intensity = 1.0 if other is self.level else 0.0
+                for layer in other.weather.layers:
+                    layer.enabled = False
+        self.sky = self.sky_target
+        self.fog = self.level.spec.fog
+        window.color = scene.fog_color = self.sky
+        scene.fog_density = self.fog
         if self.ride:
             self.ride.reset()
             self.player.body.rotation = (0, 0, 0)
@@ -209,6 +263,9 @@ class Game(Entity):
         return degrees(atan2(delta.x, delta.z))
 
     def in_training_ground(self):
+        if self.level.region:
+            x, z = yard(self.level.region)
+            return abs(self.player.body.x - x) < 10 and abs(self.player.body.z - z) < 9
         return (
             not self.level.district
             and abs(self.player.body.x) < 9.5
@@ -227,7 +284,9 @@ class Game(Entity):
     def tick(self, controls: Controls, dt: float) -> None:
         if self.menu.page:
             return
+        self.ridges.follow(self.level, self.player.body)
         dt = min(dt, MAX_DT)
+        self.atmosphere(dt)
         if self.combat.damage.hit_stop:
             self.combat.damage.hit_stop = max(0, self.combat.damage.hit_stop - dt)
             return

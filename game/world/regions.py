@@ -1,4 +1,4 @@
-"""Destinations built lazily on travel or atlas selection."""
+"""Destinations sharing the same geographic reference frame."""
 
 from game.core.data import load_data
 from game.world import casterly, eyrie, high_tide, storms_end, winterfell

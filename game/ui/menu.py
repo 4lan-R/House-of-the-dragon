@@ -1,12 +1,32 @@
 """Pause overlay with a controls reference and interactive world map."""
 
-from ursina import Button, Entity, Text, Texture, application, camera, color, mouse
+from PIL import ImageDraw
+from ursina import (
+    Button,
+    Entity,
+    Text,
+    Texture,
+    application,
+    camera,
+    color,
+    mouse,
+    window,
+)
 
 from game.entities.character.clothing import DRAGON
-from game.ui.atlas import HEIGHT, WIDTH, draw_map, project
+from game.ui.atlas import (
+    HEIGHT,
+    SITES,
+    WIDTH,
+    YARDS,
+    directions,
+    draw_map,
+    project,
+    unproject,
+)
 from game.world import dragon_pit
 from game.world.kings_landing import NAME as CITY_NAME
-from game.world.layout import ARENA_CENTER, MAP_NAME
+from game.world.layout import MAP_NAME
 from game.world.regions import REGIONS
 
 GOLD = "#f1c47a"
@@ -113,101 +133,156 @@ class PauseMenu:
                 label(self.settings, k, x + 0.058, y, 0.85, GOLD, True)
                 label(self.settings, a, x + 0.14, y, 0.96)
         self.atlas = None
-
-    @staticmethod
-    def coordinates(u, v):
-        return 0.17 + (u / WIDTH - 0.5) * 0.92, 0.043 + (0.5 - v / HEIGHT) * 0.69
+        self.waypoint = None
+        self.alternate = False
+        self.airborne = lambda: False
+        self.rotate_radar = True
 
     def build_map(self):
         page = self.maps
-        self.atlas = Entity(
+        self.atlas = Button(
             parent=page,
             model="quad",
-            texture=Texture(draw_map(), filtering="bilinear"),
             position=(0.17, 0.043, -0.008),
             scale=(0.92, 0.69),
+            color=color.white,
+            highlight_color=color.white,
+            pressed_color=color.white,
+            on_click=self.pin,
         )
-        ink = "#432a24"
-        for text, u, v, size in (
-            ("WORLD MAP", 205, 84, 1.1),
-            ("N", 1220, 61, 0.9),
-            ("Forest Trail", 841, 346, 0.9),
-            ("Lower Ward", 1143, 553, 0.95),
-        ):
-            label(page, text, *self.coordinates(u, v), size, ink, True)
         self.sites = {}
-        self.tags = {}
-        for name, point, caption in (
-            *((r.NAME, r.ATLAS, r.CAPTION) for r in REGIONS),
-            (MAP_NAME, project(*ARENA_CENTER, False), (958, 141)),
-            (CITY_NAME, project(0, 0), (212, 642)),
-            (dragon_pit.NAME, project(dragon_pit.CENTER, 0), (1190, 865)),
-        ):
-            x, y = self.coordinates(*point)
-            tx, ty = self.coordinates(*caption)
-
-            def choose(site=name):
-                self.select(site)
-
-            panel(page, (x + tx) / 2, y, abs(tx - x) - 0.076, 0.002, ink, -0.013)
-            if ty != y:
-                panel(page, tx - 0.038, (y + ty) / 2, 0.002, abs(ty - y), ink, -0.013)
-            panel(page, tx, ty, 0.22, 0.05, GOLD, -0.016)
-            tag = button(page, name, tx, ty, 0.215, choose, "#592532")
-            self.tags[name] = tag
-            tag.scale_y = 0.046
+        for name in SITES:
             self.sites[name] = Button(
                 parent=page,
                 model="quad",
-                position=(x, y, -0.028),
-                scale=0.085,
+                z=-0.028,
+                scale=0.036,
                 color=color.clear,
-                highlight_color=color.rgba32(255, 224, 136, 48),
+                highlight_color=color.rgba32(255, 206, 92, 75),
                 pressed_color=color.clear,
-                on_click=choose,
+                on_click=lambda site=name: self.select(site),
             )
-        self.focus = Entity(parent=page)
-        for sx in (-1, 1):
-            for sy in (-1, 1):
-                panel(self.focus, sx * 0.035, sy * 0.042, 0.016, 0.004, ink, -0.022)
-                panel(self.focus, sx * 0.042, sy * 0.035, 0.004, 0.016, ink, -0.022)
-        self.marker = Entity(parent=page, z=-0.055)
-        for parent in (
-            self.marker,
-            Entity(parent=page, position=(*self.coordinates(103, 1000), -0.055)),
-        ):
-            for depth, size, tint in (
-                (0, 0.026, ink),
-                (-0.002, 0.021, "#fff6cd"),
-                (-0.004, 0.015, "#08777b"),
-            ):
-                panel(parent, 0, 0, size, size, tint, depth).rotation_z = 45
-        label(page, "You", *self.coordinates(178, 1000), 0.91, ink)
-        self.selection = label(page, "", -0.252, -0.346, 0.97)
+        self.selection = label(page, "", -0.26, -0.345, 0.85)
         self.confirm = Entity(parent=page)
         button(
             self.confirm,
             "Restart here",
-            0.478,
+            0.50,
             -0.346,
-            0.246,
+            0.238,
             self.restart_selected,
             "#902a40",
         )
+        label(page, "N   Rotate radar", -0.46, -0.33, 0.8, MUTED, True)
+        label(page, "T   Switch route", -0.46, 0.139, 0.8, GOLD, True)
+        label(page, "Wheel   Zoom", -0.46, -0.065, 0.82, MUTED, True)
+        label(page, "Arrows   Pan", -0.46, -0.097, 0.82, MUTED, True)
+        label(page, "Right click   Clear", -0.46, -0.129, 0.8, MUTED, True)
+
+    def pin(self):
+        if mouse.point is None:
+            return
+        u = self.cx + mouse.point.x * WIDTH / self.zoom
+        v = self.cy - mouse.point.y * HEIGHT / self.zoom
+        for name, point in YARDS.items():
+            a, b = project(*point)
+            if abs(u - a) < 20 and abs(v - b) < 20:
+                self.waypoint = point
+                self.select(None)
+                self.selection.text = name + " training arena marked"
+                return
+        self.waypoint = unproject(u, v)
+        self.select(None)
+
+    def map_input(self, key):
+        if key == "n":
+            self.rotate_radar = not self.rotate_radar
+            self.selection.text = (
+                "Radar follows heading" if self.rotate_radar else "Radar faces north"
+            )
+            return
+        if key == "t" and self.waypoint and not self.airborne():
+            self.alternate = not self.alternate
+            self.selection.text = (
+                "Alternate route" if self.alternate else "Shortest route"
+            )
+            self.render_map()
+            return
+        if key == "right mouse down":
+            self.waypoint = None
+            self.select(None)
+            return
+        if key in ("scroll up", "scroll down"):
+            self.zoom = max(1, min(4, self.zoom * (2 if key == "scroll up" else 0.5)))
+        elif key in ("left arrow", "right arrow", "up arrow", "down arrow"):
+            self.cx += (
+                WIDTH
+                / self.zoom
+                * 0.25
+                * ((key == "right arrow") - (key == "left arrow"))
+            )
+            self.cy += (
+                HEIGHT
+                / self.zoom
+                * 0.25
+                * ((key == "down arrow") - (key == "up arrow"))
+            )
+        else:
+            return
+        self.render_map()
+
+    def render_map(self):
+        w, h = WIDTH / self.zoom, HEIGHT / self.zoom
+        self.cx = max(w / 2, min(WIDTH - w / 2, self.cx))
+        self.cy = max(h / 2, min(HEIGHT - h / 2, self.cy))
+        left, top = self.cx - w / 2, self.cy - h / 2
+        view = draw_map().crop((left, top, left + w, top + h)).resize((WIDTH, HEIGHT))
+        pen = ImageDraw.Draw(view)
+
+        def screen(p):
+            u, v = p
+            return (u - left) * self.zoom, (v - top) * self.zoom
+
+        for name, button in self.sites.items():
+            u, v = screen(project(*SITES[name]))
+            button.enabled = 0 < u < WIDTH and 0 < v < HEIGHT
+            button.x = 0.17 + (u / WIDTH - 0.5) * 0.92
+            button.y = 0.043 + (0.5 - v / HEIGHT) * 0.69
+        here = project(*self.locate())
+        if self.waypoint:
+            start = tuple(round(i) for i in unproject(*here))
+            route = (
+                [start, self.waypoint]
+                if self.airborne()
+                else directions(start, self.waypoint, self.alternate)
+            )
+            if route:
+                pen.line([screen(project(*p)) for p in route], "#dc77ff", 8)
+            x, y = screen(project(*self.waypoint))
+            pen.ellipse((x - 20, y - 20, x + 20, y + 20), outline="#f581ff", width=7)
+        x, y = screen(here)
+        pen.polygon(
+            [(x, y - 19), (x + 15, y), (x, y + 19), (x - 15, y)],
+            "#42ffdf",
+            "#0b1722",
+            4,
+        )
+        self.atlas.texture = Texture(view, filtering="bilinear")
 
     def select(self, name):
+        self.alternate = False
         self.selected = name
         self.confirm.enabled = name is not None
-        self.selection.text = (
-            f"Restart your run in {name}?"
-            if name
-            else "Select a landmark to choose your starting point."
-        )
-        self.focus.enabled = bool(name)
         if name:
-            self.focus.x, self.focus.y = self.sites[name].x, self.sites[name].y
-        for site, tag in self.tags.items():
-            tag.color = color.hex("#a2273a" if name == site else "#592532")
+            self.waypoint = SITES[name]
+        self.selection.text = (
+            name + " marked"
+            if name
+            else "Waypoint set   /   M to resume"
+            if self.waypoint
+            else "Click a landmark or road to set a waypoint"
+        )
+        self.render_map()
 
     def restart_selected(self):
         if self.selected == MAP_NAME:
@@ -236,8 +311,17 @@ class PauseMenu:
         if page == "maps":
             if self.atlas is None:
                 self.build_map()
-            self.select(None)
-            self.marker.x, self.marker.y = self.coordinates(*project(*self.locate()))
+            self.cx, self.cy = project(*self.locate())
+            self.zoom = 1
+            self.selected = None
+            self.confirm.enabled = False
+            self.selection.text = (
+                "Waypoint set   /   M to resume"
+                if self.waypoint
+                else "Click a landmark or road to set a waypoint"
+            )
+            self.render_map()
+        self.root.scale = min(1.23, window.aspect_ratio / 1.28) if page == "maps" else 1
         self.page = page
         self.root.enabled = True
         self.settings.enabled = page == "settings"

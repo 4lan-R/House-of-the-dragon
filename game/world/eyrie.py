@@ -61,6 +61,8 @@ def landscape(b, rng):
 def build(b, finish):
     for s in (-1, 1):
         for z in range(-46, -17, 6):
+            if s == 1 and z in (-46, -40):
+                continue
             b(s * 3.18, 0, z, 0.58, 1.2, 6, WHITE)
             b(s * 3.18, 1.2, z, 0.64, 0.18, 6, ICE)
             finish("fence")

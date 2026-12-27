@@ -8,17 +8,18 @@ from game.world.terrain import ground
 
 
 class MainTrainer(Character):
-    def __init__(self, parent):
-        x, z = ARENA_CENTER
-        y = ground(x, z)
+    def __init__(self, parent, center=ARENA_CENTER, style=None, title="Daemon"):
+        x, z = center
+        y = ground(x, z) if style is None else 0
         super().__init__(
-            PEOPLE["Daemon"],
+            style or PEOPLE["Daemon"],
             name="main_trainer",
             parent=parent,
             position=(x, y, z),
             rotation_y=180,
             scale=ROYAL_SCALE["Daemon"],
         )
+        self.title = title
         arm_sentry(self, shield=True)
 
     def reset_duel(self):

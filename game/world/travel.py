@@ -23,7 +23,8 @@ def outbound(route, x, z):
 
 
 def inbound(route, x, z):
-    return route.local(x, z)[1] + CENTER < HANDOFF - 3
+    u, v = route.local(x, z)
+    return abs(u) <= ROAD_HALF and 90 <= v + CENTER < HANDOFF - 3
 
 
 def connections():
@@ -57,8 +58,8 @@ def connections():
         None,
         0,
         -forest_trail.OFFSET,
-        lambda x, z: forest_trail.change_map(kings_landing, z),
-        lambda x, z: forest_trail.change_map(None, z),
+        lambda x, z: forest_trail.change_map(kings_landing, x, z),
+        lambda x, z: forest_trail.change_map(None, x, z),
     )
     return links
 
@@ -71,3 +72,14 @@ def crossing(district, x, z):
         if link.reached(x, z):
             return link
     return None
+
+
+def flight_crossing(district, x, z):
+    from game.world.frontier import ORIGIN, absolute, sector
+
+    destination = sector(*absolute(district, x, z))
+    if destination is district:
+        return None
+    ox, oz = ORIGIN[district]
+    dx, dz = ORIGIN[destination]
+    return Exit(destination, ox - dx, oz - dz, lambda x, z: True)

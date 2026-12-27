@@ -121,7 +121,7 @@ def buildings(b, finish):
         finish("beacon")
 
     for side in (-1, 1):
-        for x in range(94, 114, 4):
+        for x in range(94, 106, 4):
             basalt(x, side * 7.4, 4.8, rng.randint(2, 5))
         for x in (95, 105):
             beacon(x, 0, side * 4.4)

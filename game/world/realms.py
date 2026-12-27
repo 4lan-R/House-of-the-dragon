@@ -93,6 +93,8 @@ class Realm:
         if finish:
             for v in range(-78, end, 10):
                 for s in (-1, 1):
+                    if city != (v < HANDOFF - CENTER) or v == -68:
+                        continue
                     x = s * 3.23
                     place(x, 0, v, 0.38, 1.55, 0.38, "443942")
                     place(x, 1.55, v, 0.51, 0.46, 0.51, "ffbd55")

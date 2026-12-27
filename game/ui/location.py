@@ -10,11 +10,15 @@ from game.world import (
     north_road,
     winterfell,
 )
+from game.world.frontier import at_camp
 from game.world.regions import ROUTES
 
 
 def update_location(game, position):
     if game.level.region:
+        if game.in_training_ground():
+            game.hud.location("TRAINING ARENA   /   " + game.trainer.title.upper())
+            return
         label = None
         if game.level.region in ROUTES:
             u, v = game.level.region.local(position.x, position.z)
@@ -34,6 +38,9 @@ def update_location(game, position):
         return
     city = game.level.district
     facing = cos(radians(game.view.yaw))
+    if city and (camp := at_camp(position.x, position.z)):
+        game.hud.location(camp.upper() + "   /   E   REFILL ARROWS")
+        return
     if city and dragon_pit.contains(position.x, position.z):
         if game.hud.label.text != dragon_pit.NAME.upper():
             game.hud.label.text = dragon_pit.NAME.upper()

@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from ursina import held_keys, mouse
 
 from game.core.settings import PARRY_WINDOW
+from game.world.frontier import at_camp
 
 
 @dataclass(frozen=True)
@@ -41,6 +42,8 @@ def handle_input(game, key: str) -> None:
         game.audio_mix.pause_line(bool(game.menu.page))
         return
     if game.menu.page:
+        if game.menu.page == "maps":
+            game.menu.map_input(key)
         if key == "z up":
             game.weapons.guard_held = False
         return
@@ -98,7 +101,10 @@ def handle_input(game, key: str) -> None:
     elif key == "f" and game.player.health:
         game.weapons.practice(game.view.yaw)
     elif key == "e" and game.player.health and game.level.school:
-        game.level.school.command(game.player.body)
+        if at_camp(game.player.body.x, game.player.body.z):
+            game.weapons.refill()
+        else:
+            game.level.school.command(game.player.body)
     elif key == "e" and game.player.health and game.in_training_ground():
         game.weapons.refill()
     elif key in ("scroll up", "scroll down"):

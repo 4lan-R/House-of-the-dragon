@@ -24,7 +24,7 @@ python -m venv .venv
 
 The seven-shot **Roots of Blood** prologue plays on launch. Press **Esc**, **Space** or **Enter** to skip directly to the Training Pit. Subtitles and narration clips live in `data/prologue`. Each shot follows its WAV file?s duration.
 
-Move with WASD, hold Shift to run and press Space to jump. Move the mouse to look around and scroll to zoom. The game captures the cursor while playing. Press R to restart. Press Esc to pause and view **Settings > Controls**, resume or quit. Press M to open the world map. The teal diamond marks your current location. Select a castle or its banner, then choose **Restart here** to begin a fresh run. Press M again to resume without restarting. Cross the river on the bridge.
+Move with WASD, hold Shift to run and press Space to jump. Move the mouse to look around and scroll to zoom. The game captures the cursor while playing. Press R to restart. Press Esc to pause and view **Settings > Controls**, resume or quit. Press M to open the world map. The teal diamond marks your current location. Click a road, castle or gold training ring to set a waypoint. Use the wheel to zoom, arrow keys to pan, **T** to switch between shortest and alternative routes where available, and right-click to clear the waypoint. Select a castle icon and choose **Restart here** to begin a fresh run. Press M again to resume without restarting. Cross the river on the bridge.
 
 Hold a movement key and press Space to jump onto each higher ledge. You can walk down freely.
 
@@ -102,7 +102,21 @@ Stand near a staff-carrying trainer on a gold-edged platform and press **E**. Ea
 
 Approach the black wyvern on the first terrace while the pit is calm. Press **E** beside Valerion to mount. Hold **W** to walk forward or **S** to back up. Steer with the mouse while walking or turn in place with **A/D**. Press **Space** to take off in open space. Steer with the mouse or bank with **A/D**. Hold **W** to fly, release to hover, or press **S** to brake faster. **Space** climbs and **Ctrl** descends. Hold **Shift** while flying forward to boost. Cruising restores Valerion?s stamina.
 
-Follow the west pass to the city and the north forest trail to the Training Pit. Press **F** above clear ground, a house, a cottage or the castle roof to land. Valerion lines up with the roof ridge automatically. Press **E** to dismount. Flight tops out two units above the tallest tower flag. Valerion waits there until you remount or restart. Restarting returns him to the Dragon Pit.
+Fly freely over land and water inside the world boundary. The minimap zooms out and the purple line points directly to your waypoint. Climb above peaks before crossing them. Look for snowcaps near Winterfell, pale spires near the Eyrie, rust-colored mesas near Casterly Rock, white sea cliffs near High Tide, dark crags near Storm's End and ember-red peaks near the Dragon Pit. Press **F** above clear ground, a house, a cottage or the castle roof to land. Valerion lines up with the roof ridge automatically. Press **E** to dismount. Flight tops out two units above the tallest tower flag. Valerion waits there until you remount or restart. Restarting returns him to the Dragon Pit.
+
+### Outer roads and regional training
+
+Use the lantern-lined outer roads to move between castle approaches without entering the capital. Follow the winding trails to Westwatch, Pine Pass and Saltwind. Press **E** at a camp to refill arrows.
+
+King's Landing has its Training Pit to the north and Dragon Pit to the east. At each other stronghold, look for the short side bridge on the approach road. The gold crossed blades on the map mark the training ring. Hit a soldier to start waves or strike the shield trainer to spar. Press **E** in the ring to refill arrows. Castle patrols stay separate from the training squad.
+
+| Land | Main trainer | Swords | Bows |
+|---|---|---:|---:|
+| Winterfell | Harl Snow | 7 | 3 |
+| Casterly Rock | Roland Hill | 6 | 4 |
+| The Eyrie | Alar Stone | 5 | 5 |
+| High Tide | Corlys Waters | 4 | 6 |
+| Storm's End | Bryce Storm | 3 | 7 |
 
 ### Lower Ward
 
@@ -114,15 +128,16 @@ the same gate. Crossing keeps the city watch and hero in the same session.
 ### Forest trail to Training Pit
 
 Head north from the Lower Ward ring road, directly in line with the city gate.
-Walk between the paired lanterns through the gap in the wooden fence. Follow
-the forest trail, cross the bridge and jump up the terraces to the Training
+Walk between the paired lanterns through the gap in the wooden fence. Stay
+on the pale path when walking. At the fork, turn west for Winterfell
+or continue north along the 52-unit forest trail. Cross the bridge and jump up the terraces to the Training
 Pit. For the return trip, go south past the bridge and follow the lanterns to
 the Lower Ward. Walking preserves your equipment, health, stamina, collectibles
 and encounter progress. Arrows in flight disappear at the forest crossing.
 
 ### Minimap
 
-The bottom-left map stays north-up. The arrow shows the hero's facing.
+The bottom-left map follows your heading. Press **N** while the world map is open to toggle north-up mode.
 Gold marks the gate, ivory marks neutral guards and the trainer, red marks
 hostile soldiers, and teal marks residents.
 
@@ -231,11 +246,14 @@ and pass the result to `Hud.greeting` each frame, including frames with no speak
 
 ### Checks
 
+The transition check compares matching offscreen views on both sides of each border and checks the chase camera in flight. The game prepares scenery and minimaps at startup to keep the landscape continuous during travel.
+
 The unit tests run without a graphics window. The smoke test needs a graphics
 driver and checks combat and the five-ember route offscreen.
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests
+.\.venv\Scripts\python.exe -m tests.transitions
 .\.venv\Scripts\python.exe main.py --smoke
 ```
 

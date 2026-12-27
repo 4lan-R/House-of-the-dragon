@@ -11,6 +11,22 @@ from game.world.regions import ROUTES
 from tests.combat import encounter
 
 
+def check_arena(game):
+    level = game.level
+    encounter = game.combat.encounter
+    assert len(level.trainees) == 10
+    assert level.trainer is encounter.trainer
+    assert level.trainer.title != "Daemon"
+    for npc in [*level.trainees, level.trainer]:
+        assert level.collisions.walkable(npc.x, npc.z, 0, ignore=npc)
+    assert encounter.engage(level.trainees[0])
+    assert all(n.waiting for n in game.guards)
+    assert encounter.engage(level.trainer)
+    assert encounter.squad == (level.trainer,)
+    encounter.finish_lesson("four_hits")
+    encounter.reset()
+
+
 def check_patrol(game):
     sword, archer = game.guards[:2]
     sentry = next(g for g in game.guards if abs(g.home.z) == 17)
@@ -50,6 +66,12 @@ def run(app, game: Game) -> None:
     game.input("m")
     assert game.menu.selected is None and not game.menu.confirm.enabled
     game.menu.sites["Training Pit"].on_click()
+    game.input("scroll up")
+    assert game.menu.zoom == 2
+    game.input("right arrow")
+    game.input("t")
+    assert game.menu.alternate
+    game.input("scroll down")
     assert game.menu.confirm.enabled and player.position == start
     game.menu.restart_selected()
     assert game.in_training_ground() and not game.combat.encounter.active
@@ -330,6 +352,7 @@ def run(app, game: Game) -> None:
     game.menu.sites["Winterfell"].on_click()
     game.menu.restart_selected()
     north = game.level
+    check_arena(game)
     assert len(game.guards) == 8 and not north.school and not north.gate
     assert game.hud.label.text == "WINTERFELL"
     assert not north.collisions.walkable(12, -22, 0)
@@ -492,10 +515,10 @@ def run(app, game: Game) -> None:
     # Walk the fork in both directions without using the map or resetting gear.
     for yaw, steps, level, x, z in (
         (0, 200, game.city, 0, 110),
-        (-90, 475, north, 0, -106),
+        (-90, 700, north, 0, -106),
         (0, 625, north, 0, -6),
         (180, 625, north, 0, -106),
-        (90, 475, game.city, 0, 110),
+        (90, 700, game.city, 0, 110),
         (180, 200, game.city, 0, 78),
     ):
         game.view.yaw = yaw
@@ -526,6 +549,7 @@ def run(app, game: Game) -> None:
                 assert (
                     game.level.region is route and abs(player.x) + abs(player.z) < 0.02
                 )
+                check_arena(game)
                 assert all(
                     game.level.collisions.walkable(n.x, n.z, n.y, ignore=n)
                     for n in game.guards
@@ -552,7 +576,7 @@ def run(app, game: Game) -> None:
 
     # Travel on foot, including the existing terrace jumps. Keep both encounters.
     game.view.yaw = 0
-    for _ in range(950):
+    for _ in range(1250):
         before = player.z
         game.tick(Controls(forward=1), 0.04)
         if game.in_training_ground():
@@ -563,7 +587,7 @@ def run(app, game: Game) -> None:
     assert game.weapons.bow.enabled and game.weapons.ammo == 6
     assert game.player.health == 67 and game.hud.training.text == "TRAINING PIT"
     game.view.yaw = 180
-    for _ in range(820):
+    for _ in range(1120):
         game.tick(Controls(forward=1), 0.04)
         if game.level is game.city and player.z < 80:
             break
@@ -838,7 +862,7 @@ def run(app, game: Game) -> None:
     for _ in range(40):
         game.tick(Controls(forward=1), 0.04)
     assert game.level is game.city and dragon.parent == city
-    dragon.position = (0, 18, 120)
+    dragon.position = (18, 32, 115)
     game.view.yaw = dragon.rotation_y = 0
     for _ in range(20):
         game.tick(Controls(forward=1, running=True), 0.04)

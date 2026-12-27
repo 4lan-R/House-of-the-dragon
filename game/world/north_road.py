@@ -3,24 +3,26 @@
 from random import Random
 
 FORK = 110
-WEST = 76
+WEST = 112
 OFFSET = 216
 BEND = FORK - OFFSET
-HALF = 8
-LIMIT = abs(BEND) + HALF + 1
+HALF = 2.5
+LIMIT = abs(BEND) + 9
 
 
 def contains(x, z, north):
     if north:
         return (abs(x) <= HALF and BEND - HALF <= z <= -60) or (
-            0 <= x <= 54 and abs(z - BEND) <= HALF
+            0 <= x <= WEST - 22 and abs(z - BEND) <= HALF
         )
     return -58 <= x <= 0 and abs(z - FORK) <= HALF
 
 
 def crossing(x, z, north):
+    if not contains(x, z, north):
+        return False
     if north:
-        return x > 40 and abs(z - BEND) <= HALF
+        return x > WEST - 36 and abs(z - BEND) <= HALF
     return x < -40 and abs(z - FORK) <= HALF
 
 
@@ -42,7 +44,7 @@ def floor(b, north):
                 if path
                 else (("e2effa", "d5e5ed") if snow else ("647955", "627450"))
             )
-            if north and step < 16:
+            if north:
                 continue
             # Overlay the first tiles on the existing forest floor.
             if step <= 15 and not path:
@@ -58,14 +60,15 @@ def floor(b, north):
 
     for side in (-1, 1):
         for step in range(18, WEST + 12, 5):
-            if side < 0 or step < WEST - 10:
+            if not north and (side < 0 or step < WEST - 10):
                 bank(dx - step, FORK + dz + side * 11, 3 + step % 4)
     if north:
         for z in range(BEND - 9, BEND + 11, 5):
             bank(-11, z, 5)
         for side in (-1, 1):
             for z in range(BEND + 11, -62, 5):
-                bank(side * 11, z, 4 + z % 3)
+                if side < 0 or abs(z + 78) > 12:
+                    bank(side * 11, z, 4 + z % 3)
         for z in range(BEND + 11, -61):
             for x in range(-10, 11):
                 tint = rng.choice(
@@ -88,16 +91,16 @@ def scenery(b, finish, north):
         finish("tree")
 
     for s in (-1, 1):
-        for step in range(19, 86, 4):
-            if s == 1 and abs(step - WEST) < 5:
+        for step in range(19, WEST + 10, 4):
+            if north != (step >= 40) or (s == 1 and abs(step - WEST) < 5):
                 continue
             pine(
                 (WEST if north else 0) - step,
                 (BEND if north else FORK) + s * 6.4,
                 5 + step % 5,
             )
-        for step in (10, 24, 38, 52, 66, 76):
-            if north and step < 16 or step == 76 and s == 1:
+        for step in (*range(10, WEST - 5, 14), WEST):
+            if north != (step >= 40) or (step == WEST and s == 1):
                 continue
             torch(
                 b,
@@ -107,7 +110,8 @@ def scenery(b, finish, north):
             )
         if north:
             for z in range(BEND + 10, -62, 4):
-                pine(s * 6.5, z, 6 + z % 4)
+                if s < 0 or abs(z + 78) > 4:
+                    pine(s * 6.5, z, 6 + z % 4)
             for z in range(BEND + 10, -61, 12):
                 torch(b, finish, s * 3.2, z)
 

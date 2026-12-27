@@ -121,8 +121,13 @@ class Dialogue:
             self.reset()
             self.key = scene
             if scene:
+                title = getattr(trainer, "title", "Daemon")
                 self.pending = [
-                    Line(name, text, f"{scene}-{i}")
+                    Line(
+                        title if name == "Daemon" else name,
+                        text,
+                        f"{scene}-{i}" if title == "Daemon" else None,
+                    )
                     for i, (name, text) in enumerate(TRAINING[scene])
                 ]
         return self.advance(dt)

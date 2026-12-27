@@ -1,10 +1,11 @@
-"""North-up radar. Bake static geometry once, then scroll under the hero."""
+"""Heading or north-up radar. Bake static geometry once, then scroll under the hero."""
 
 from math import cos, radians, sin
 
 from PIL import Image, ImageDraw
 from ursina import Entity, Texture, camera, window
 
+from game.ui.atlas import SCALE, directions, draw_map, project
 from game.world import (
     dragon_pit,
     forest_trail,
@@ -13,6 +14,7 @@ from game.world import (
     north_road,
     winterfell,
 )
+from game.world.frontier import CAMPS, SPANS, TILES, absolute, yard
 from game.world.layout import ARENA_CENTER
 from game.world.regions import ROUTES
 from game.world.terrain import river
@@ -68,8 +70,27 @@ def chart(level, scale):
 
     if level.region:
         level.region.chart(square, rect)
+        cx, cz = yard(level.region)
+        if level.region is winterfell:
+            rect(0, cz - 2.5, cx, cz + 2.5, ROAD)
+        else:
+            a, b = level.region.xy(0, -44)
+            rect(
+                min(a, cx) - 2.5,
+                min(b, cz) - 2.5,
+                max(a, cx) + 2.5,
+                max(b, cz) + 2.5,
+                ROAD,
+            )
+        rect(cx - 10, cz - 9, cx + 10, cz + 9, "#b3824b", GOLD)
     elif level.district:
         square(lower_ward.LIMIT, "#899261")
+        for a, b in TILES:
+            rect(a - 2.5, b - 2.5, a + 2.5, b + 2.5, ROAD)
+        for a, b in CAMPS.values():
+            rect(a - 4, b - 4, a + 4, b + 4, "#78d4ab")
+        for l, s, r, n in SPANS:
+            rect(l - 2.5, s - 2.5, r + 2.5, n + 2.5, ROAD)
         rect(90, -6, dragon_pit.CENTER, 6, "#be9272")
         rect(dragon_pit.CENTER, -4, dragon_pit.CENTERS[-1], 4, "#ac9791")
         for level_index, pit in enumerate(dragon_pit.CENTERS):
@@ -155,27 +176,49 @@ class Minimap:
             parent=camera.ui,
             model="quad",
             texture=self.texture,
-            scale=0.253,
-            position=(-window.aspect_ratio / 2 + 0.159, -0.34, -0.06),
+            scale=0.31,
+            position=(-window.aspect_ratio / 2 + 0.185, -0.315, -0.06),
         )
         self.mask = Image.new("L", self.frame.size)
         ImageDraw.Draw(self.mask).ellipse((3, 3, SIZE - 4, SIZE - 4), fill=255)
+        self.navigation = None
         self.timer = 0
 
-    def refresh(self, level, body, dt=0):
+    def refresh(self, level, body, dt=0, flying=False):
         self.timer -= dt
         if dt and self.timer > 0:
             return
         self.timer = 1 / 20
-        scale = 4 if level.district else 6
+        scale = 4
         if not hasattr(level, "chart"):
             level.chart = chart(level, scale)
         base = level.chart
         x, z = body.x, body.z
         left = round(base.width / 2 + x * scale) - C
         top = round(base.height / 2 - z * scale) - C
-        self.frame.paste(base.crop((left, top, left + SIZE, top + SIZE)))
+        gx, gz = absolute(level.district, x, z)
+        if flying:
+            scale = SCALE
+            u, v = project(gx, gz)
+            self.frame.paste(draw_map().crop((u - C, v - C, u + C, v + C)))
+        else:
+            self.frame.paste(base.crop((left, top, left + SIZE, top + SIZE)))
         pen = ImageDraw.Draw(self.frame)
+
+        if self.navigation and self.navigation.waypoint:
+            goal = self.navigation.waypoint
+            route = (
+                [(gx, gz), goal]
+                if flying
+                else directions((round(gx), round(gz)), goal, self.navigation.alternate)
+            )
+            if route:
+                points = [
+                    (C + (a - gx) * scale, C - (b - gz) * scale) for a, b in route
+                ]
+                pen.line(points, "#d461fc", 6)
+                u, v = points[-1]
+                pen.ellipse((u - 8, v - 8, u + 8, v + 8), "#f4baff", INK, 2)
 
         def dot(px, pz, r, tint):
             u = C + (px - x) * scale
@@ -220,6 +263,10 @@ class Minimap:
         pen.ellipse((C - 13, 4, C + 13, 30), INK, GOLD, 2)
         pen.line([(C - 5, 23), (C - 5, 11), (C + 5, 23), (C + 5, 11)], "#fff2c0", 3)
         yaw = radians(body.rotation_y)
+        if self.navigation and self.navigation.rotate_radar:
+            self.frame.paste(self.frame.rotate(body.rotation_y))
+            pen = ImageDraw.Draw(self.frame)
+            yaw = 0
 
         def arrow(size, tint):
             pen.polygon(

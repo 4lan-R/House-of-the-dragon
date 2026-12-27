@@ -2,15 +2,14 @@
 
 from random import Random
 
-from ursina import Entity, Mesh
+from ursina import Entity, Mesh, destroy
 
 from game.world.catalog import WORLDS
+from game.world.frontier import ORIGIN, ROCKS, absolute, landscape
 from game.world.layout import TERRAIN_SEED
 
 
-def build(city=None) -> tuple[Entity, list]:
-    rng = Random(TERRAIN_SEED)
-    vertices, triangles, colors = [], [], []
+def voxel(vertices, triangles, colors, x, y, z, w, h, d, tint):
     faces = [
         (0, 1, 2, 3),
         (4, 7, 6, 5),
@@ -20,24 +19,71 @@ def build(city=None) -> tuple[Entity, list]:
         (1, 5, 6, 2),
     ]
 
+    rgb = tuple(v / 255 for v in bytes.fromhex(tint))
+    corners = [
+        (x + i * w / 2, y + j * h, z + k * d / 2)
+        for j in (0, 1)
+        for i, k in ((-1, -1), (1, -1), (1, 1), (-1, 1))
+    ]
+    for face, light in zip(faces, (0.53, 1, 0.83, 0.71, 0.64, 0.91)):
+        n = len(vertices)
+        vertices.extend(corners[i] for i in face)
+        colors.extend([tuple(c * light for c in rgb) + (1,)] * 4)
+        triangles.extend([(n, n + 1, n + 2), (n, n + 2, n + 3)])
+
+
+class RidgeStream:
+    """Stream shared mountain meshes around the current camera district."""
+
+    def __init__(self):
+        self.tiles = {}
+        self.visible = {}
+        self.last = None
+        for block in ROCKS:
+            x, y, z, w, _h, d, tint = block
+            blocks = self.tiles.setdefault((round(x / 48), round(z / 48)), [])
+            blocks.append(block)
+            if not y:
+                blocks.append((x, -9, z, w, 9, d, tint))
+
+    def follow(self, level, body):
+        gx, gz = absolute(level.district, body.x, body.z)
+        key = level, round(gx / 12), round(gz / 12)
+        if self.last == key:
+            return
+        self.last = key
+        ox, oz = ORIGIN[level.district]
+        for tile, blocks in self.tiles.items():
+            x, z = tile
+            if max(abs(x * 48 - gx), abs(z * 48 - gz)) > 225:
+                if tile in self.visible:
+                    destroy(self.visible.pop(tile))
+                continue
+            if tile not in self.visible:
+                vertices, triangles, colors = [], [], []
+                for block in blocks:
+                    voxel(vertices, triangles, colors, *block)
+                mesh = Mesh(vertices=vertices, triangles=triangles, colors=colors)
+                self.visible[tile] = Entity(
+                    parent=level.world, model=mesh, double_sided=True
+                )
+            item = self.visible[tile]
+            item.parent = level.world
+            item.position = (-ox, 0, -oz)
+
+
+def build(city=None) -> tuple[Entity, list]:
+    rng = Random(TERRAIN_SEED)
+    vertices, triangles, colors = [], [], []
     boxes = None
 
     def block(x, y, z, w, h, d, tint):
         if boxes is not None:
             boxes.append(((x - w / 2, x + w / 2), (y, y + h), (z - d / 2, z + d / 2)))
-        rgb = tuple(v / 255 for v in bytes.fromhex(tint))
-        corners = [
-            (x + i * w / 2, y + j * h, z + k * d / 2)
-            for j in (0, 1)
-            for i, k in ((-1, -1), (1, -1), (1, 1), (-1, 1))
-        ]
-        for face, light in zip(faces, (0.53, 1, 0.83, 0.71, 0.64, 0.91)):
-            n = len(vertices)
-            vertices.extend(corners[i] for i in face)
-            colors.extend([tuple(c * light for c in rgb) + (1,)] * 4)
-            triangles.extend([(n, n + 1, n + 2), (n, n + 2, n + 3)])
+        voxel(vertices, triangles, colors, x, y, z, w, h, d, tint)
 
     spec = WORLDS[city]
+    landscape(city, block)
     spec.floor(block, rng)
     world = Entity(
         model=Mesh(vertices=vertices, triangles=triangles, colors=colors),

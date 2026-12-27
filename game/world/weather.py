@@ -54,11 +54,18 @@ class Weather:
             for _ in spec.speeds
         ]
         self.elapsed = 0
+        self.intensity = 0.0
+        for layer in self.layers:
+            layer.enabled = False
 
-    def tick(self, body, dt):
+    def tick(self, body, dt, *, leaving=False):
         self.elapsed += dt
+        self.intensity = max(
+            0.0, min(1.0, self.intensity + dt * (-0.65 if leaving else 0.65))
+        )
         visible = not (self.shelter and self.shelter(body.x, body.z))
         for i, layer in enumerate(self.layers):
-            layer.enabled = visible
+            layer.enabled = visible and self.intensity > 0
+            layer.alpha = self.intensity
             dx, dy = self.spec.position(self.elapsed, i)
             layer.position = (body.x + dx, body.y + dy, body.z)

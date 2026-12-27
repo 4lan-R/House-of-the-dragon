@@ -1,8 +1,10 @@
 """Map-specific geometry, navigation, enemies and camera."""
 
+from ursina import Entity
+
 from game.camera.third_person import ThirdPersonCamera
 from game.entities.character.motion import Motion
-from game.entities.guards import Guard, castle_guard
+from game.entities.guards import Guard, castle_guard, guard_style
 from game.entities.resident import residents
 from game.entities.trainer import MainTrainer
 from game.systems.city_watch import CityWatch, city_guards
@@ -10,10 +12,11 @@ from game.systems.collision import CollisionWorld
 from game.systems.combat import Combat
 from game.systems.court import Court
 from game.systems.dragon_school import DragonSchool
-from game.systems.waves import Encounter
+from game.systems.waves import Encounter, RegionalEncounter
 from game.ui.enemy_health import EnemyHealth
 from game.world import kings_landing
 from game.world.catalog import WORLDS
+from game.world.frontier import MASTERS, yard
 from game.world.gate import Gate
 from game.world.regions import REGIONS
 from game.world.weather import Weather
@@ -25,7 +28,9 @@ class Level:
         self.spec = spec = WORLDS[district]
         self.district = district
         self.region = district if district in REGIONS else None
-        self.world, obstacles = build(district)
+        self.world = Entity(enabled=False)
+        self.scenery, obstacles = build(district)
+        self.scenery.parent = self.world
         self.obstacles = obstacles
         self.court = Court(self.world) if district is kings_landing else None
         self.guards = []
@@ -34,16 +39,42 @@ class Level:
             self.guards = city_guards(self.world)
         elif self.region:
             self.guards = [
-                Guard(self.world, i, x, z, district.ground, outfit=district.UNIFORM)
+                Guard(self.scenery, i, x, z, district.ground, outfit=district.UNIFORM)
                 for i, (x, z) in enumerate(district.GUARD_POSTS)
             ]
         elif district is None:
             self.guards = castle_guard(self.world)
         self.trainer = None if district else MainTrainer(self.world)
+        self.trainees = []
+        if self.region:
+            index = REGIONS.index(district)
+            cx, cz = yard(district)
+            self.trainer = MainTrainer(
+                self.scenery,
+                (cx, cz),
+                guard_style(index + 3, district.UNIFORM),
+                MASTERS[index],
+            )
+            for i in range(10):
+                x = cx + (-6 if i < 5 else 6)
+                z = cz + (i % 5 - 2) * 2.6
+                self.trainees.append(
+                    Guard(
+                        self.scenery,
+                        i + index,
+                        x,
+                        z,
+                        spec.surface,
+                        archer=(i + index) % 10 < 3 + index,
+                        outfit=district.UNIFORM,
+                    )
+                )
+            for n in [*self.trainees, self.trainer]:
+                n.trainee = True
         self.dummies = [item for item, _ in obstacles if item.name == "dummy"]
         surface, limit = spec.surface, spec.limit
         self.weather = (
-            Weather(self.world, spec.precipitation, spec.shelter)
+            Weather(self.scenery, spec.precipitation, spec.shelter)
             if spec.precipitation
             else None
         )
@@ -59,7 +90,9 @@ class Level:
             self.collisions.residents = residents(self.world)
             obstacles.extend((n, n.hitbox) for n in self.collisions.residents)
         self.collisions.actors = (
-            self.guards if district else [*self.guards, self.trainer]
+            self.guards
+            if not self.trainer
+            else [*self.guards, *self.trainees, self.trainer]
         )
         self.view = ThirdPersonCamera(obstacles, surface=surface, limit=limit)
         self.combat = None
@@ -68,22 +101,26 @@ class Level:
         self.world.enabled = True
         player.collisions = self.collisions
         weapons.dummies = self.dummies
-        if self.combat is None:
-            actors = self.collisions.actors
-            self.combat = Combat(
-                player, weapons, actors, CityWatch if self.district else Encounter
-            )
-            self.motions = [Motion(player.body, weapons)] + [
-                Motion(n, n) for n in actors
-            ]
-            for motion in self.motions:
-                motion.reset()
-            self.bars = [EnemyHealth(n) for n in actors]
-            if self.school:
-                self.bars.extend(
-                    EnemyHealth(d, dragon=True) for d in self.school.dragons
-                )
-            for bar in self.bars:
-                bar.anchor.parent = self.world
-            self.obstacles.extend((n, n.hitbox) for n in actors)
         weapons.damage = self.combat.damage
+
+    def prepare(self, player, weapons):
+        actors = self.collisions.actors
+        self.combat = Combat(
+            player,
+            weapons,
+            actors,
+            RegionalEncounter
+            if self.region
+            else CityWatch
+            if self.district
+            else Encounter,
+        )
+        self.motions = [Motion(player.body, weapons)] + [Motion(n, n) for n in actors]
+        for motion in self.motions:
+            motion.reset()
+        self.bars = [EnemyHealth(n) for n in actors]
+        if self.school:
+            self.bars.extend(EnemyHealth(d, dragon=True) for d in self.school.dragons)
+        for bar in self.bars:
+            bar.anchor.parent = self.world
+        self.obstacles.extend((n, n.hitbox) for n in actors)

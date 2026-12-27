@@ -118,3 +118,46 @@ class Encounter:
         self.stand_down()
         if self.wave == len(self.waves) - 1:
             self.wave += 1
+
+
+class RegionalEncounter(Encounter):
+    """Castle patrols and the training squad share combat but keep separate rosters."""
+
+    def __init__(self, actors, stop_attacks):
+        from game.systems.city_watch import CityWatch
+
+        self.watch = CityWatch(
+            [n for n in actors if not getattr(n, "trainee", False)], stop_attacks
+        )
+        super().__init__(
+            [n for n in actors if getattr(n, "trainee", False)], stop_attacks
+        )
+
+    def reset(self):
+        self.watch.reset()
+        super().reset()
+
+    def patrol(self, player, dt):
+        self.watch.patrol(player, dt)
+
+    def engage(self, npc):
+        if npc in self.watch.actors:
+            if self.active and not self.watch.active:
+                return False
+            self.active = self.watch.engage(npc) or self.watch.active
+            return self.active
+        return not self.watch.active and super().engage(npc)
+
+    @property
+    def squad(self):
+        return self.watch.squad if self.watch.active else super().squad
+
+    @property
+    def wave_label(self):
+        return self.watch.wave_label if self.watch.active else super().wave_label
+
+    def advance_wave(self, dt):
+        if self.watch.active:
+            self.active = self.watch.advance_wave(dt)
+            return self.active
+        return super().advance_wave(dt)

@@ -27,10 +27,16 @@ def paving(b):
             b(x, -0.35, z, 4, 0.35, 4, rng.choice(soil))
             if rng.random() < 0.65:
                 b(x + rng.uniform(-1, 1), 0, z, 0.5, 0.01, 0.18, "826346")
+    from game.world.frontier import bypass
+
     for side in (-1, 1):
         for i in range(-95, 96, 10):
             for x, z in ((side * 102, i), (i, side * 102)):
-                if abs(i) < 21 or (x == 102 and abs(abs(z) - 78) < 14):
+                if (
+                    bypass(x, z, 12)
+                    or abs(i) < 21
+                    or (x == 102 and abs(abs(z) - 78) < 14)
+                ):
                     continue
                 for j in range(rng.randint(3, 9)):
                     b(
@@ -128,7 +134,7 @@ def buildings(b, finish):
                 finish("laundry")
             well(place, finish, side * 70)
             for i in range(-90, 91, 3):
-                if abs(i) <= 3 or (place is b and side == 1 and abs(abs(i) - 78) <= 3):
+                if abs(i) <= 3 or abs(abs(i) - 78) <= 3:
                     continue
                 place(side * 90, 0, i, 0.6, 1.8, 3.1, WOOD)
             finish("fence")
