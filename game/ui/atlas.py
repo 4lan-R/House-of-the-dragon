@@ -8,7 +8,14 @@ from random import Random
 
 from PIL import Image, ImageDraw, ImageFont
 
-from game.world import dragon_pit, forest_trail, kings_landing, lower_ward, winterfell
+from game.world import (
+    dragon_pit,
+    forest_trail,
+    kings_landing,
+    lower_ward,
+    winter_village,
+    winterfell,
+)
 from game.world.frontier import BYPASSES, CAMPS, ORIGIN, RANGES, TRAILS, absolute, yard
 from game.world.layout import ARENA_CENTER, MAP_NAME
 from game.world.regions import REGIONS, ROUTES
@@ -37,6 +44,8 @@ def unproject(u, v):
 
 
 def roads():
+    for street in winter_village.ROADS:
+        yield tuple(absolute(winterfell, *p) for p in street)
     yield from BYPASSES
     yield from TRAILS
     yield ((-78, -78), (78, -78), (78, 78), (-78, 78), (-78, -78))
@@ -191,6 +200,10 @@ def draw_map():
             span * 2,
             "#516473" if span in (48, 30) else "#8295a4",
         )
+    for x, z, _, _ in winter_village.HOMES:
+        area(*absolute(winterfell, x, z), 7, 6, "#b6c5c9")
+    for x in (-30, 30):
+        area(*absolute(winterfell, x, -50), 13, 5, "#de9e5b")
     area(0, 0, 122, 122, "#303b43")
     area(0, 118, 27, 54, "#334d43")
     for _, x, z, w, d in footprints():

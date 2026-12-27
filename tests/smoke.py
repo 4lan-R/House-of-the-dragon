@@ -356,6 +356,20 @@ def run(app, game: Game) -> None:
     assert len(game.guards) == 8 and not north.school and not north.gate
     assert game.hud.label.text == "WINTERFELL"
     assert not north.collisions.walkable(12, -22, 0)
+    assert [p.name for p in north.court.people] == [
+        "Queen Elara",
+        "Prince Rowan",
+        "Prince Torren",
+    ]
+    for person in north.court.people:
+        x = person.standing_x * 0.55
+        assert north.collisions.walkable(x, person.z, 0)
+        player.position = (x, 0, person.z)
+        for _ in range(26):
+            game.tick(Controls(), 0.04)
+        assert north.court.active is person and person.progress == 1
+        assert game.hud.subtitle.enabled
+    game.reset()
     for _ in range(380):
         game.tick(Controls(forward=1), 0.04)
     assert 16 < player.z < 18 and player.y == 0
@@ -396,6 +410,7 @@ def run(app, game: Game) -> None:
         assert world.walkable(guard.x, guard.z, guard.y, ignore=guard)
     court = game.level.court
     assert len(court.people) == 8
+    assert [n.name for n in court.people].count("Lord Frost") == 1
     lords = court.people[:5]
     assert len({tuple(lord.scale) for lord in lords}) == 5
     assert lords[0].scale_y > lords[3].scale_y > lords[2].scale_y

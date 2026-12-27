@@ -5,16 +5,16 @@ from ursina import Entity
 from game.camera.third_person import ThirdPersonCamera
 from game.entities.character.motion import Motion
 from game.entities.guards import Guard, castle_guard, guard_style
-from game.entities.resident import residents
+from game.entities.resident import Resident, residents
 from game.entities.trainer import MainTrainer
 from game.systems.city_watch import CityWatch, city_guards
 from game.systems.collision import CollisionWorld
 from game.systems.combat import Combat
-from game.systems.court import Court
+from game.systems.court import Court, NorthernCourt
 from game.systems.dragon_school import DragonSchool
 from game.systems.waves import Encounter, RegionalEncounter
 from game.ui.enemy_health import EnemyHealth
-from game.world import kings_landing
+from game.world import kings_landing, winter_village, winterfell
 from game.world.catalog import WORLDS
 from game.world.frontier import MASTERS, yard
 from game.world.gate import Gate
@@ -32,7 +32,13 @@ class Level:
         self.scenery, obstacles = build(district)
         self.scenery.parent = self.world
         self.obstacles = obstacles
-        self.court = Court(self.world) if district is kings_landing else None
+        self.court = (
+            Court(self.world)
+            if district is kings_landing
+            else NorthernCourt(self.scenery)
+            if district is winterfell
+            else None
+        )
         self.guards = []
         self.gate = None
         if district is kings_landing:
@@ -88,7 +94,12 @@ class Level:
             self.collisions.school = self.school
             self.gate = Gate(self.collisions.gate, district.GATE_SIGN, district.LIMIT)
             self.collisions.residents = residents(self.world)
-            obstacles.extend((n, n.hitbox) for n in self.collisions.residents)
+        elif district is winterfell:
+            self.collisions.residents = [
+                Resident(self.scenery, i, x, z)
+                for i, (x, z) in enumerate(winter_village.RESIDENTS)
+            ]
+        obstacles.extend((n, n.hitbox) for n in self.collisions.residents)
         self.collisions.actors = (
             self.guards
             if not self.trainer

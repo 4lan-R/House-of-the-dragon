@@ -71,9 +71,15 @@ The road east from the midpoint of the east side still leads to the Dragon Pit. 
 
 Leave King's Landing through the north gate and continue straight through the Lower Ward. At the forest crossroads turn left (west) for Winterfell. Follow the torches and turn right (north) at the snowy bend. You can walk or ride Valerion both ways without restarting. Going straight at the original crossroads takes you to the Training Pit.
 
+The road splits at Winter Town just south of the moat. Head west for the striped market stalls and covered well, east for the forge, or straight north for the castle bridge. The southern lane connects both districts. The outer road loops around the frozen moat past the cottages and back to town.
+
 For a fresh run, press **M**, select **Winterfell** in the northwest, and choose **Restart here**. Follow the torchlit bridge across the frozen moat. The road leads between the gate towers to the great hall. Eight northern guards patrol the fortress and respond if attacked.
 
-![Aerial view of Winterfell's snowy towers and frozen moat](docs/screenshots/winterfell.jpg)
+Inside the Great Hall, walk up to Queen Elara, Prince Rowan or Prince Torren to hear their greetings. Lord Frost's chair opposite the queen is empty while he attends court in King's Landing.
+
+![Winterfell gatehouse and northern keep](docs/screenshots/north-keep.png)
+
+![House Frost in the Great Hall](docs/screenshots/north-hall.png)
 
 ### King's Landing
 

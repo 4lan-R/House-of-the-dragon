@@ -8,6 +8,7 @@ from game.world import (
     kings_landing,
     lower_ward,
     north_road,
+    winter_village,
     winterfell,
 )
 from game.world.frontier import at_camp
@@ -27,7 +28,13 @@ def update_location(game, position):
                     game.level.region.NAME.upper()
                     + "   /   RETURN ROAD TO KING'S LANDING"
                 )
-        if game.level.region is winterfell and position.z < -49:
+        if game.level.region is winterfell:
+            label = (
+                "GREAT HALL   /   HOUSE FROST"
+                if game.level.court.inside(position)
+                else winter_village.location(position.x, position.z)
+            )
+        if game.level.region is winterfell and position.z < -60:
             if position.z > north_road.BEND + 6:
                 label = "WINTERFELL NORTH   /   KING'S LANDING SOUTH"
             elif position.x > 7:

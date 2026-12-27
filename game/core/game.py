@@ -336,8 +336,8 @@ class Game(Entity):
                 or self.level.school.rages
             ):
                 self.level.school.tick(dt, self.player, self.combat.damage)
-            for resident in self.player.collisions.residents:
-                resident.walk(self.player.body, dt)
+        for resident in self.player.collisions.residents:
+            resident.walk(self.player.body, dt)
         self.weapons.tick(dt, self.heading())
         if self.level.district:
             self.combat.encounter.patrol(self.player, dt)
@@ -353,7 +353,10 @@ class Game(Entity):
             self.set_target(None)
         if self.level.court and self.player.health:
             speaker = self.level.court.tick(self.player.body, dt)
-            self.hud.greeting(speaker, dt)
+            if self.level.region and not self.level.court.inside(self.player.body):
+                self.hud.update_dialogue(self.combat, dt)
+            else:
+                self.hud.greeting(speaker, dt)
         else:
             self.hud.update_dialogue(self.combat, dt)
         label = self.combat.encounter.wave_label

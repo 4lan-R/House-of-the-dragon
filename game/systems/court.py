@@ -7,32 +7,40 @@ from ursina import Entity
 from game.core.data import load_data
 from game.entities.character.mesh import voxel_mesh
 from game.entities.character.roster import LORD_BUILDS, ROYAL_SCALE
+from game.entities.royalty import crown
 from game.systems.dialogue import Proximity
 from game.world.court import BLACK, seats, upper_body
+from game.world.northern_court import DISTANCE, FAMILY
 
 LINES = load_data("dialogue/court.json")
 
 
 class Courtier(Entity):
-    def __init__(self, parent, side, z, member):
+    def __init__(self, parent, side, z, member, seat=None):
         name, style, cloth, trim, symbol, beard = member
+        radius = DISTANCE if seat else 4.85
         super().__init__(
             parent=parent,
             name=name,
-            x=side * 4.85,
+            x=side * radius,
             z=z,
             rotation_y=-90 * side,
-            scale=LORD_BUILDS.get(symbol, ROYAL_SCALE.get(name)),
+            scale=seat.scale
+            if seat
+            else LORD_BUILDS.get(symbol, ROYAL_SCALE.get(name)),
         )
-        self.standing_x = side * (4.85 - 0.94 * self.scale_z)
+        self.standing_x = side * (radius - 0.94 * self.scale_z)
         self.clearance_radius = 0.85
         self.rise = 0.15
         self.seated_boot_scale = 1
-        if symbol in LORD_BUILDS:
+        if seat:
+            self.rise = 0.84 - 0.745 / self.scale_y
+            self.seated_boot_scale = 1.08 / self.scale_y
+        elif symbol in LORD_BUILDS:
             self.clearance_radius = max(0.85, 0.4 + 0.39 * self.scale_x)
             self.rise = 0.84 - 0.745 / self.scale_y
             self.seated_boot_scale = 1.08 / self.scale_y
-        self.line = LINES[name]
+        self.line = seat.line if seat else LINES[name]
         self.hip = Entity(parent=self)
         self.torso = Entity(parent=self.hip)
         Entity(
@@ -43,6 +51,11 @@ class Courtier(Entity):
                 lambda box: upper_body(box, style, cloth, trim, symbol, beard)
             ),
         )
+
+        if seat and seat.crowned:
+            Entity(
+                parent=self.torso, y=-0.55, double_sided=True, model=voxel_mesh(crown)
+            )
 
         def skirt(box):
             box(0, 0, 0.18, 0.65, 0.21, 0.68, cloth)
@@ -87,8 +100,11 @@ class Court:
         for person in self.people:
             person.pose(0)
 
+    def inside(self, hero):
+        return hero.y < 1.9 and abs(hero.x) < 5.4 and -5 < hero.z < 10
+
     def tick(self, hero, dt):
-        in_hall = hero.y < 1.9 and abs(hero.x) < 5.4 and -5 < hero.z < 10
+        in_hall = self.inside(hero)
         speaker = self.greeting.tick(hero, dt, enabled=in_hall)
         for person in self.people:
             t = (
@@ -99,3 +115,22 @@ class Court:
             if t != person.progress:
                 person.pose(t)
         return speaker
+
+
+class NorthernCourt(Court):
+    def __init__(self, parent):
+        self.people = [
+            Courtier(
+                parent,
+                s.side,
+                s.z,
+                (s.name, s.style, s.cloth, s.trim, "wolf", s.beard),
+                seat=s,
+            )
+            for s in FAMILY
+            if s.style
+        ]
+        self.greeting = Proximity(self.people)
+
+    def inside(self, hero):
+        return hero.y < 2 and abs(hero.x) < 6.3 and 8 < hero.z < 19.7
