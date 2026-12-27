@@ -30,6 +30,7 @@ class Courtier(Entity):
             else LORD_BUILDS.get(symbol, ROYAL_SCALE.get(name)),
         )
         self.standing_x = side * (radius - 0.94 * self.scale_z)
+        self.standing_z = z
         self.clearance_radius = 0.85
         self.rise = 0.15
         self.seated_boot_scale = 1
@@ -83,7 +84,7 @@ class Courtier(Entity):
         self.boots.z = 0.43 + 0.51 * u
 
     def distance(self, hero):
-        return hypot(hero.x - self.standing_x, hero.z - self.z)
+        return hypot(hero.x - self.standing_x, hero.z - self.standing_z)
 
 
 class Court:
@@ -117,20 +118,37 @@ class Court:
         return speaker
 
 
-class NorthernCourt(Court):
-    def __init__(self, parent):
+class RegionalCourt(Court):
+    def __init__(self, parent, region=None):
+        self.region = region
+        family = region.castle.FAMILY if region else FAMILY
         self.people = [
             Courtier(
                 parent,
                 s.side,
                 s.z,
-                (s.name, s.style, s.cloth, s.trim, "wolf", s.beard),
+                (
+                    s.name,
+                    s.style,
+                    s.cloth,
+                    s.trim,
+                    "lion" if region else "wolf",
+                    s.beard,
+                ),
                 seat=s,
             )
-            for s in FAMILY
+            for s in family
             if s.style
         ]
+        if region:
+            for p in self.people:
+                p.x, p.z = region.xy(p.x, p.z)
+                p.standing_x, p.standing_z = region.xy(p.standing_x, p.standing_z)
+                p.rotation_y += region.yaw
         self.greeting = Proximity(self.people)
 
     def inside(self, hero):
+        if self.region:
+            x, z = self.region.local(hero.x, hero.z)
+            return hero.y < 2 and abs(x) < 5.9 and 7 < z < 17.5
         return hero.y < 2 and abs(hero.x) < 6.3 and 8 < hero.z < 19.7

@@ -55,7 +55,13 @@ def roads():
     yield ((78, 0), (dragon_pit.CENTERS[-1], 0))
     for r in ROUTES:
         x, z = r.xy(0, 78)
-        yield ((x, z + r.shift), r.origin)
+        yield (
+            ((x, z + r.shift), r.origin, absolute(r, *r.xy(0, 15)))
+            if hasattr(r.castle, "ROADS")
+            else ((x, z + r.shift), r.origin)
+        )
+        for path in getattr(r.castle, "ROADS", ()):
+            yield tuple(absolute(r, *r.xy(*p)) for p in path)
         yield (absolute(r, *r.xy(0, -44)), YARDS[r.NAME])
     yield ((ORIGIN[winterfell][0], 138), YARDS[winterfell.NAME])
 

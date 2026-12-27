@@ -10,7 +10,7 @@ from game.entities.trainer import MainTrainer
 from game.systems.city_watch import CityWatch, city_guards
 from game.systems.collision import CollisionWorld
 from game.systems.combat import Combat
-from game.systems.court import Court, NorthernCourt
+from game.systems.court import Court, RegionalCourt
 from game.systems.dragon_school import DragonSchool
 from game.systems.waves import Encounter, RegionalEncounter
 from game.ui.enemy_health import EnemyHealth
@@ -35,10 +35,12 @@ class Level:
         self.court = (
             Court(self.world)
             if district is kings_landing
-            else NorthernCourt(self.scenery)
+            else RegionalCourt(self.scenery)
             if district is winterfell
             else None
         )
+        if self.region and hasattr(getattr(district, "castle", None), "FAMILY"):
+            self.court = RegionalCourt(self.scenery, district)
         self.guards = []
         self.gate = None
         if district is kings_landing:
@@ -98,6 +100,11 @@ class Level:
             self.collisions.residents = [
                 Resident(self.scenery, i, x, z)
                 for i, (x, z) in enumerate(winter_village.RESIDENTS)
+            ]
+        elif self.region and hasattr(district.castle, "RESIDENTS"):
+            self.collisions.residents = [
+                Resident(self.scenery, i, *district.xy(u, v))
+                for i, (u, v) in enumerate(district.castle.RESIDENTS)
             ]
         obstacles.extend((n, n.hitbox) for n in self.collisions.residents)
         self.collisions.actors = (

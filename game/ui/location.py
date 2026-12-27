@@ -23,7 +23,9 @@ def update_location(game, position):
         label = None
         if game.level.region in ROUTES:
             u, v = game.level.region.local(position.x, position.z)
-            if v < -25:
+            if hasattr(game.level.region.castle, "location"):
+                label = game.level.region.castle.location(u, v)
+            if not label and v < -25:
                 label = (
                     game.level.region.NAME.upper()
                     + "   /   RETURN ROAD TO KING'S LANDING"

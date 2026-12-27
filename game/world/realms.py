@@ -1,7 +1,8 @@
 """Oriented roads and land footprints shared by the four coastal and alpine maps."""
 
 from dataclasses import dataclass
-from math import atan2, degrees
+from itertools import pairwise
+from math import atan2, ceil, degrees, floor
 from random import Random
 
 from game.world import strongholds
@@ -70,7 +71,9 @@ class Realm:
 
     def ground(self, x, z):
         u, v = self.local(x, z)
-        if abs(u) <= ROAD_HALF and -84 <= v <= 0:
+        # At open junctions the planks meet the side street at the full deck width.
+        half = 3.5 if floor(v) in getattr(self.castle, "JUNCTION", ()) else ROAD_HALF
+        if abs(u) <= half and -84 <= v <= 0:
             return 0
         if any(l <= u <= r and back <= v <= front for l, back, r, front in self.land):
             return 0
@@ -106,6 +109,8 @@ class Realm:
             place(0, -1.15, v + 0.5, 7, 1.15, 1, "534449")
             place(0, 0, v + 0.5, 6.9, 0.04, 0.96, planks[int(v % 3 == 0)])
             for s in (-1, 1):
+                if v in getattr(self.castle, "JUNCTION", ()):
+                    continue
                 place(s * 3.36, 0.04, v + 0.5, 0.24, 0.23, 1, "624f49")
                 if v % 5 == 0:
                     place(s * 3, -self.depth, v, 0.58, self.depth, 0.65, "504550")
@@ -127,7 +132,8 @@ class Realm:
                 front - back,
                 self.palette[1],
             )
-            for u in range(l, r, 2):
+            for column in range(ceil((r - l) / 2)):
+                u = l + column * 2
                 for v in range(back, front, 2):
                     w, d = min(2, r - u), min(2, front - v)
                     tint = rng.choice(self.palette[2:])
@@ -148,6 +154,17 @@ class Realm:
             a, b = self.xy(r, front)
             rect(min(x, a), min(z, b), max(x, a), max(z, b), "#" + self.palette[2])
         self.draw_road(rect, False)
+        for path in getattr(self.castle, "ROADS", ()):
+            for start, end in pairwise(path):
+                x, z = self.xy(*start)
+                a, b = self.xy(*end)
+                rect(
+                    min(x, a) - 1.5,
+                    min(z, b) - 1.5,
+                    max(x, a) + 1.5,
+                    max(z, b) + 1.5,
+                    "#f8ce84",
+                )
 
     def draw_road(self, rect, city=True):
         ox, oz = self.origin if city else (0, 0)

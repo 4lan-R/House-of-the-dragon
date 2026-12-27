@@ -130,13 +130,9 @@ class CollisionWorld:
             for n in self.residents
         ):
             return False
-        if (
-            y < 2
-            and abs(x) < 6
-            and any(
-                (n.standing_x - x) ** 2 + (n.z - z) ** 2 < n.clearance_radius**2
-                for n in self.courtiers
-            )
+        if y < 2 and any(
+            (n.standing_x - x) ** 2 + (n.standing_z - z) ** 2 < n.clearance_radius**2
+            for n in self.courtiers
         ):
             return False
         return not any(

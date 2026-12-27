@@ -62,8 +62,8 @@ FAMILY = (
 )
 
 
-def seats(b, finish):
-    for seat in FAMILY:
+def seats(b, finish, family=FAMILY, symbol="wolf"):
+    for seat in family:
         width = max(1, seat.scale[0] / 1.06) if isinstance(seat.scale, tuple) else 1
 
         def local(x, y, z, w, h, d, tint, seat=seat, width=width):
@@ -77,5 +77,5 @@ def seats(b, finish):
                 tint,
             )
 
-        chair(local, seat.cloth, seat.trim, "wolf")
+        chair(local, seat.cloth, seat.trim, symbol)
         finish("court_seat")

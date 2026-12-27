@@ -63,9 +63,15 @@ The road east from the midpoint of the east side still leads to the Dragon Pit. 
 
 | Casterly Rock | The Eyrie |
 | --- | --- |
-| ![Gold-domed citadel at sunset](docs/screenshots/casterly.jpg) | ![White towers above the clouds](docs/screenshots/eyrie.jpg) |
+| ![Casterly Rock carved into the mountain](docs/screenshots/rock-air.png) | ![White towers above the clouds](docs/screenshots/eyrie.jpg) |
 | **High Tide** | **Storm's End** |
 | ![Teal sails beside the harbor](docs/screenshots/high-tide.jpg) | ![Rain over the round fortress](docs/screenshots/storms-end.jpg) |
+
+### Casterly Rock
+
+Follow the west bridge into the sandstone mountain. Turn left at the split for Miners' Row or right for the gold market. Both paths loop back to the bridge. Continue through the gold-domed gate, under the cliff and past the gallery stairs to find the Lion Hall. Approach Queen Maris, Prince Edric and Prince Alden for their greetings. Lord Gilt attends court in King's Landing.
+
+![The Lion Hall beneath the summit](docs/screenshots/rock-hall.png)
 
 ### Winterfell
 
