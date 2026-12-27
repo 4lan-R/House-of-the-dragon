@@ -389,7 +389,9 @@ def run(app, game: Game) -> None:
     game.menu.restart_selected()
     city = game.world
     assert not north.world.enabled
-    assert len(game.guards) == 36 and not game.pit.world.enabled
+    assert not game.pit.world.enabled
+    assert sum(not getattr(g, "bandit", False) for g in game.guards) == 36
+    assert sum(getattr(g, "bandit", False) for g in game.guards) == 4
     assert not game.weapons.targets and not game.trainer
     assert sum(obj.name == "house" for obj, _ in game.view.obstacles) == 84
     for name in ("throne", "king", "queen"):
@@ -506,7 +508,9 @@ def run(app, game: Game) -> None:
         game.tick(Controls(forward=1), 0.04)
     assert game.level is game.city and city.enabled
     assert game.hud.label.text == "LOWER WARD"
-    assert len(world.residents) == 20
+    assert sum(not hasattr(n, "mounted") for n in world.residents) == 20
+    assert sum(getattr(n, "mounted", False) for n in world.residents) == 4
+    assert sum(getattr(n, "merchant", False) for n in world.residents) == 4
     assert (
         game.player.health == 67 and game.weapons.ammo == 6 and game.weapons.bow.enabled
     )

@@ -69,9 +69,20 @@ TRAILS = (
 CAMPS = {"Westwatch": (-149, -118), "Pine Pass": (94, 156), "Saltwind": (60, -137)}
 
 
-def trail_tiles():
+# Unmarked paths branch away from the signed roads and supply camps.
+HIDDEN = (
+    ((68, 123), (60, 128), (60, 147), (77, 147)),
+    ((60, 147), (61, 158)),
+    ((77, 147), (88, 141), (88, 126)),
+    ((-149, -118), (-142, -112), (-136, -112), (-136, -118)),
+    ((-127, -135), (-119, -140), (-119, -148)),
+)
+HIDEOUTS = ((61, 158), (-119, -148))
+
+
+def trail_tiles(paths=TRAILS):
     tiles = set()
-    for path in TRAILS:
+    for path in paths:
         for (a, b), (c, d) in pairwise(path):
             steps = max(abs(c - a), abs(d - b))
             for i in range(steps + 1):
@@ -81,8 +92,22 @@ def trail_tiles():
     return tiles
 
 
+def widen(tiles, radius):
+    offsets = range(-radius, radius + 1)
+    return {(x + i, z + j) for x, z in tiles for i in offsets for j in offsets}
+
+
 TILES = trail_tiles()
-TRACK = {(x + i, z + j) for x, z in TILES for i in range(-2, 3) for j in range(-2, 3)}
+TRACK = widen(TILES, 2)
+SECRET = widen(trail_tiles(HIDDEN), 1)
+CLEARINGS = {
+    (x + i, z + j)
+    for x, z in HIDEOUTS
+    for i in range(-7, 8)
+    for j in range(-7, 8)
+    if i * i + j * j <= 49
+}
+PATHS = TRACK | SECRET | CLEARINGS
 
 
 def at_camp(x, z):
@@ -92,7 +117,7 @@ def at_camp(x, z):
 
 
 def bypass(x, z, margin=2.5):
-    if (round(x), round(z)) in TRACK or at_camp(x, z):
+    if (round(x), round(z)) in PATHS or at_camp(x, z):
         return True
     return any(
         l - margin <= x <= r + margin and s - margin <= z <= n + margin
@@ -101,9 +126,6 @@ def bypass(x, z, margin=2.5):
 
 
 def causeways(b):
-    for i, (x, z) in enumerate(sorted(TILES)):
-        b(x, -8, z, 10, 7.92, 10, "596249")
-        b(x, -1, z, 5, 1.02 + (i % 6) * 0.002, 5, "bc996c")
     for x, z in CAMPS.values():
         for i in range(-8, 9):
             b(x + i, -8, z, 1, 8, 2 * (68 - i * i) ** 0.5, "9a835f")
@@ -196,7 +218,10 @@ RANGES = (
     (187, -126, 16, 17, 0.25, "627d80", "aec4bd", "f3ebce"),
     (-50, -165, 27, 14, 0.7, "34313e", "545266", "91869a"),
     (145, -33, 22, 12, 0.85, "302634", "523542", "e46432"),
-    (40, 145, 15, 14, 0.88, "555540", "777759", "929c55"),
+    (39, 145, 15, 7, 0.88, "555540", "777759", "929c55"),
+    (83, 181, 23, 12, 0.94, "354844", "527364", "d2e3dc"),
+    (-117, -174, 19, 13, 0.54, "483d3d", "8c5542", "db9460"),
+    (88, -168, 14, 12, 0.35, "515b66", "81918c", "dfd9ba"),
     (-161, -75, 20, 15, 0.65, "804636", "af6c49", "cc975f"),
 )
 

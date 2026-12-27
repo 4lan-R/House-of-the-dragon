@@ -10,6 +10,7 @@ from game.world import (
     kings_landing,
     lower_ward,
     north_road,
+    wilderness,
     winterfell,
 )
 from game.world.arena import court, standard
@@ -52,12 +53,14 @@ def city_floor(b, rng):
     dragon_pit.floor(b)
     forest_trail.floor(b, kings_landing)
     north_road.floor(b, False)
+    wilderness.terrain(b)
     causeways(b)
 
 
 def city_structures(b, finish, rng):
     for area in (kings_landing, lower_ward, dragon_pit):
         area.buildings(b, finish)
+    wilderness.landmarks(b, finish)
     for route in ROUTES:
         route.road(b, finish, city=True)
     forest_trail.woodland(b, finish, kings_landing)

@@ -4,6 +4,7 @@ from math import hypot
 
 from game.entities.guards import Guard
 from game.systems.collision import update_hitbox
+from game.world.frontier import HIDEOUTS
 from game.world.kings_landing import WALL_HEIGHT, WALL_PATH, ground
 
 
@@ -32,6 +33,19 @@ def city_guards(world):
                 )
                 guard.wall_axis = axis
                 guards.append(guard)
+    for x, z in HIDEOUTS:
+        for dx in (-2, 2):
+            outlaw = Guard(
+                world,
+                len(guards),
+                x + dx,
+                z - 2 if z > 0 else z + 3,
+                ground,
+                archer=False,
+                outfit="ochre",
+            )
+            outlaw.bandit = True
+            guards.append(outlaw)
     return guards
 
 
@@ -55,6 +69,8 @@ class CityWatch:
 
     @property
     def wave_label(self):
+        if any(getattr(g, "bandit", False) and g.hp for g in self.squad):
+            return "BANDITS"
         return "CITY WATCH" if self.active else ""
 
     def engage(self, npc):
@@ -64,6 +80,7 @@ class CityWatch:
             if (
                 guard.hp
                 and guard.waiting
+                and getattr(guard, "bandit", False) == getattr(npc, "bandit", False)
                 and hypot(guard.x - npc.x, guard.z - npc.z) < 9
             ):
                 guard.waiting = False
@@ -79,6 +96,13 @@ class CityWatch:
     def patrol(self, player, dt):
         for g in self.actors:
             if not g.waiting or not g.hp or abs(g.home.z) == 17:
+                continue
+            if (
+                getattr(g, "bandit", False)
+                and player.body.y < 2
+                and hypot(g.x - player.body.x, g.z - player.body.z) < 6
+            ):
+                self.engage(g)
                 continue
             if hasattr(g, "wall_axis"):
                 if not wall_step(g, player, g.patrol_dir * dt * 1.1, 5):

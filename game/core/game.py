@@ -114,11 +114,24 @@ class Game(Entity):
     def atmosphere(self, dt):
         # Exponential easing also handles a U-turn during a transition.
         weight = 1 - exp(-dt * 1.45)
-        self.sky = self.sky + (self.sky_target - self.sky) * weight
+        target_sky = self.sky_target
+        mist = 0
+        if self.level.district is kings_landing:
+            x, z = self.player.body.x, self.player.body.z
+            # Cool mist builds near the northern falls and the storm coast.
+            mist = max(
+                0,
+                1 - ((x - 65) ** 2 + (z - 136) ** 2) ** 0.5 / 42,
+                min(1, (-z - 84) / 32) * max(0, 1 - abs(x) / 60),
+            )
+            target_sky = target_sky + (color.hex("#859eac") - target_sky) * mist
+        self.sky = self.sky + (target_sky - self.sky) * weight
         window.color = self.sky
         scene.fog_color = self.sky
         airborne = self.ride and self.ride.active and self.ride.phase == "air"
         target = (68, 172) if airborne else self.level.spec.fog
+        if mist and not airborne:
+            target = (target[0] - 16 * mist, target[1] - 19 * mist)
         self.fog = tuple(a + (b - a) * weight for a, b in zip(self.fog, target))
         scene.fog_density = self.fog
         # Old precipitation stays centered on the traveler as it fades.

@@ -2,6 +2,7 @@
 
 from math import cos, radians
 
+from game.entities.resident import nearby_merchant
 from game.world import (
     dragon_pit,
     forest_trail,
@@ -13,6 +14,7 @@ from game.world import (
 )
 from game.world.frontier import at_camp
 from game.world.regions import ROUTES
+from game.world.wilderness import landmark_name
 
 
 def update_location(game, position):
@@ -47,6 +49,12 @@ def update_location(game, position):
         return
     city = game.level.district
     facing = cos(radians(game.view.yaw))
+    if city and nearby_merchant(position, game.level.collisions.residents):
+        game.hud.location("TRAVELLING MERCHANT   /   E   REFILL ARROWS")
+        return
+    if city and (label := landmark_name(position.x, position.z)):
+        game.hud.location(label)
+        return
     if city and (camp := at_camp(position.x, position.z)):
         game.hud.location(camp.upper() + "   /   E   REFILL ARROWS")
         return

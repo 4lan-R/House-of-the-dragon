@@ -132,7 +132,7 @@ class RegionalCourt(Court):
                     s.style,
                     s.cloth,
                     s.trim,
-                    "lion" if region else "wolf",
+                    region.castle.SYMBOL if region else "wolf",
                     s.beard,
                 ),
                 seat=s,
@@ -150,5 +150,6 @@ class RegionalCourt(Court):
     def inside(self, hero):
         if self.region:
             x, z = self.region.local(hero.x, hero.z)
-            return hero.y < 2 and abs(x) < 5.9 and 7 < z < 17.5
+            low, high = getattr(self.region.castle, "HALL_RANGE", (7, 17.5))
+            return hero.y < 2 and abs(x) < 5.9 and low < z < high
         return hero.y < 2 and abs(hero.x) < 6.3 and 8 < hero.z < 19.7

@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from ursina import held_keys, mouse
 
 from game.core.settings import PARRY_WINDOW
+from game.entities.resident import nearby_merchant
 from game.world.frontier import at_camp
 
 
@@ -101,7 +102,9 @@ def handle_input(game, key: str) -> None:
     elif key == "f" and game.player.health:
         game.weapons.practice(game.view.yaw)
     elif key == "e" and game.player.health and game.level.school:
-        if at_camp(game.player.body.x, game.player.body.z):
+        if at_camp(game.player.body.x, game.player.body.z) or nearby_merchant(
+            game.player.body, game.level.collisions.residents
+        ):
             game.weapons.refill()
         else:
             game.level.school.command(game.player.body)

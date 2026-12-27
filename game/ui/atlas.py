@@ -19,6 +19,7 @@ from game.world import (
 from game.world.frontier import BYPASSES, CAMPS, ORIGIN, RANGES, TRAILS, absolute, yard
 from game.world.layout import ARENA_CENTER, MAP_NAME
 from game.world.regions import REGIONS, ROUTES
+from game.world.wilderness import RIVERS, WOODS
 
 WIDTH, HEIGHT = 1440, 1080
 SCALE = 1.96
@@ -199,6 +200,14 @@ def draw_map():
         else:
             size = 182 if r is kings_landing else 120 if r else 60
             area(x, z, size, size, "#435354" if r is not winterfell else "#6e8290")
+    for l, s, r, n in WOODS:
+        area((l + r) / 2, (s + n) / 2, r - l, n - s, "#315947" if s > 0 else "#78604b")
+    for x, z, length, vertical in RIVERS:
+        line(
+            ((x, z), (x if vertical else x + length, z + length if vertical else z)),
+            "#448aa3",
+            12,
+        )
     for span in (48, 39, 30, 18):
         area(
             *ORIGIN[winterfell],

@@ -18,6 +18,7 @@ from game.world.frontier import CAMPS, SPANS, TILES, absolute, yard
 from game.world.layout import ARENA_CENTER
 from game.world.regions import ROUTES
 from game.world.terrain import river
+from game.world.wilderness import RIVERS, WOODS
 
 SIZE = 288
 C = SIZE // 2
@@ -87,6 +88,13 @@ def chart(level, scale):
         rect(cx - 10, cz - 9, cx + 10, cz + 9, "#b3824b", GOLD)
     elif level.district:
         square(lower_ward.LIMIT, "#899261")
+        for l, s, r, n in WOODS:
+            rect(l, s, r, n, "#315947" if s > 0 else "#78604b")
+        for x, z, length, vertical in RIVERS:
+            if vertical:
+                rect(x - 3, z, x + 3, z + length, "#448aa3")
+            else:
+                rect(x, z - 3, x + length, z + 3, "#448aa3")
         for a, b in TILES:
             rect(a - 2.5, b - 2.5, a + 2.5, b + 2.5, ROAD)
         for a, b in CAMPS.values():

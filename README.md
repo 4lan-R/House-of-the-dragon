@@ -63,7 +63,7 @@ The road east from the midpoint of the east side still leads to the Dragon Pit. 
 
 | Casterly Rock | The Eyrie |
 | --- | --- |
-| ![Casterly Rock carved into the mountain](docs/screenshots/rock-air.png) | ![White towers above the clouds](docs/screenshots/eyrie.jpg) |
+| ![Casterly Rock carved into the mountain](docs/screenshots/casterly.jpg) | ![White towers above the clouds](docs/screenshots/eyrie.jpg) |
 | **High Tide** | **Storm's End** |
 | ![Teal sails beside the harbor](docs/screenshots/high-tide.jpg) | ![Rain over the round fortress](docs/screenshots/storms-end.jpg) |
 
@@ -71,7 +71,17 @@ The road east from the midpoint of the east side still leads to the Dragon Pit. 
 
 Follow the west bridge into the sandstone mountain. Turn left at the split for Miners' Row or right for the gold market. Both paths loop back to the bridge. Continue through the gold-domed gate, under the cliff and past the gallery stairs to find the Lion Hall. Approach Queen Maris, Prince Edric and Prince Alden for their greetings. Lord Gilt attends court in King's Landing.
 
-![The Lion Hall beneath the summit](docs/screenshots/rock-hall.png)
+### Storm's End
+
+Turn left for Beacon Watch or right for the forge on Iron Row. Both roads meet before the granite gate. Cross the courtyard to shelter in Stag Hall and greet Queen Rowan, Prince Bram and Prince Torren. Lord Hart remains in King's Landing.
+
+### High Tide
+
+Take either side of the wooden crossroads to reach the piers. Follow the path beside the ships through Net Makers' Row to the north or the Fishers' Quarter to the south. Both routes lead back to the castle gate. In Seahorse Hall, approach Queen Nerida, Prince Corin and Prince Maren to hear their greetings. Leinor Bellyanor attends court in King's Landing.
+
+### The Eyrie
+
+On the east bridge, turn left for the brass bell at Bell Crag or right for the striped awnings of the Silk Market. Both paths rejoin the main approach before the white towers. Follow the blue carpet into Falcon Hall to meet Queen Lyra, Prince Orin and Prince Cael. Lord Vale's seat stays empty while he attends court in King's Landing.
 
 ### Winterfell
 
@@ -83,9 +93,7 @@ For a fresh run, press **M**, select **Winterfell** in the northwest, and choose
 
 Inside the Great Hall, walk up to Queen Elara, Prince Rowan or Prince Torren to hear their greetings. Lord Frost's chair opposite the queen is empty while he attends court in King's Landing.
 
-![Winterfell gatehouse and northern keep](docs/screenshots/north-keep.png)
-
-![House Frost in the Great Hall](docs/screenshots/north-hall.png)
+![Winterfell](docs/screenshots/winterfell.jpg)
 
 ### King's Landing
 
@@ -118,7 +126,11 @@ Fly freely over land and water inside the world boundary. The minimap zooms out 
 
 ### Outer roads and regional training
 
-Use the lantern-lined outer roads to move between castle approaches without entering the capital. Follow the winding trails to Westwatch, Pine Pass and Saltwind. Press **E** at a camp to refill arrows.
+Use the lantern-lined outer roads to move between castle approaches without entering the capital. Follow the winding trails to Westwatch, Pine Pass and Saltwind. Press **E** at a camp or beside a merchant carrying a rolled green bedroll to refill arrows. Mounted patrols and merchants travel the east and west outer roads.
+
+### Wilderness trails
+
+Take the northeast trail toward Pine Pass to find the stone bridge below Pine Falls. Narrow paths through the pines lead to a ruined watchtower and a clearing with red tents. Westwatch has a second tower and a trail to another hideout farther south. Bandits attack when you approach. The three marked supply camps remain safe. The southern trail crosses the Saltwind River.
 
 King's Landing has its Training Pit to the north and Dragon Pit to the east. At each other stronghold, look for the short side bridge on the approach road. The gold crossed blades on the map mark the training ring. Hit a soldier to start waves or strike the shield trainer to spar. Press **E** in the ring to refill arrows. Castle patrols stay separate from the training squad.
 

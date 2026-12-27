@@ -13,6 +13,7 @@ BRIDGE = ("d5a069", "ce925b")
 STONE = "dfae70"
 GOLD = "ffd36b"
 RED = "af2134"
+SYMBOL = "lion"
 
 
 POSTS = ((5, -10), (5, -1), (3, 3))

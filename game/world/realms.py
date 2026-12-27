@@ -34,6 +34,10 @@ class Realm:
     def precipitation(self):
         return getattr(self.castle, "precipitation", None)
 
+    def sheltered(self, x, z):
+        shelter = getattr(self.castle, "sheltered", None)
+        return bool(shelter and shelter(*self.local(x, z)))
+
     def xy(self, u, v):
         # Local +v follows the road from the capital. u is the traveler's right.
         a, b = self.direction
@@ -96,7 +100,11 @@ class Realm:
         if finish:
             for v in range(-78, end, 10):
                 for s in (-1, 1):
-                    if city != (v < HANDOFF - CENTER) or v == -68:
+                    if (
+                        city != (v < HANDOFF - CENTER)
+                        or v == -68
+                        or v in getattr(self.castle, "JUNCTION", ())
+                    ):
                         continue
                     x = s * 3.23
                     place(x, 0, v, 0.38, 1.55, 0.38, "443942")
