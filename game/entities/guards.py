@@ -6,7 +6,7 @@ from game.core.data import load_data
 from game.entities.character import Appearance, Character
 from game.entities.character.equipment import arm_sentry
 from game.entities.character.mesh import voxel_mesh
-from game.entities.horse import Horse
+from game.entities.horse import BREEDS, Horse
 from game.world.terrain import ground
 
 GUARDS = load_data("characters/guards.json")
@@ -38,6 +38,7 @@ class Guard(Character):
         archer=None,
         outfit="army_uniform",
         knight=False,
+        city="King's Landing",
     ):
         y = surface(x, z)
         super().__init__(
@@ -53,7 +54,7 @@ class Guard(Character):
         )
         self.knight = knight
         if knight:
-            self.mount = Horse(self, "54342b")
+            self.steed = self.mount = Horse(self, BREEDS[city], index % 3)
             self.sword.enabled = False
             self.spear = Entity(parent=self, model=voxel_mesh(lance), double_sided=True)
             self.helm = Entity(
@@ -62,6 +63,16 @@ class Guard(Character):
             self.attack_time = 0
             self.lance_pose()
 
+    def reset_steed(self):
+        self.mount = self.steed
+        self.mount.parent = self
+        self.mount.position = (0, self.mount.breed.saddle, 0)
+        self.mount.rotation = (0, 0, 0)
+        self.mount.hp = self.mount.max_hp
+        self.knight = self.mount.enabled = self.helm.enabled = self.spear.enabled = True
+        self.sword.enabled = False
+        self.lance_pose()
+
     def lance_pose(self):
         # Draw back, thrust at chest height, then return to a raised carry.
         t = self.attack_time
@@ -69,7 +80,7 @@ class Guard(Character):
         thrust = max(0, 1 - abs(t - 0.46) / 0.16)
         self.spear.position = (
             0.39,
-            1.63 + 0.24 * lower,
+            self.mount.breed.saddle + 0.68 + 0.24 * lower,
             0.16 - 0.38 * lower + 0.98 * thrust,
         )
         self.spear.rotation_x = -53 + lower * 68

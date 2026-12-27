@@ -52,6 +52,8 @@ def handle_input(game, key: str) -> None:
         return
     if key == "r":
         game.reset()
+    elif game.player.body in game.combat.damage.jumps and key != "z up":
+        return
     elif game.ride and game.ride.active:
         game.ride.input(game, key)
     elif key == "e" and game.player.health:

@@ -348,10 +348,12 @@ class Game(Entity):
             return
         if self.target is None:
             self.view.look(controls.look_x, controls.look_y)
-        self.player.move(controls, self.heading(), dt)
+        jumping = self.player.body in self.combat.damage.jumps
+        if not jumping:
+            self.player.move(controls, self.heading(), dt)
         if self.level.weather:
             self.level.weather.tick(self.player.body, dt)
-        if self.player.health:
+        if self.player.health and not jumping:
             self.cross_trail(self.player.body)
         if self.target is not None:
             self.player.body.rotation_y = self.heading()

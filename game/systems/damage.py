@@ -9,6 +9,7 @@ from game.core.audio import play
 from game.entities.character.animations import sword_pose
 from game.entities.character.defeat import Defeat
 from game.systems.collision import update_hitbox
+from game.systems.horseback import Unseat
 
 
 class Damage:
@@ -19,6 +20,7 @@ class Damage:
         self.pixels = []
         self.falls = {}
         self.recoil = {}
+        self.jumps = {}
         self.grace = 0
         self.hit_stop = 0
 
@@ -28,6 +30,7 @@ class Damage:
         self.falls.clear()
         self.clear_pixels()
         self.recoil.clear()
+        self.jumps.clear()
         self.grace = 0
         self.hit_stop = 0
 
@@ -39,6 +42,9 @@ class Damage:
     def tick(self, dt):
         self.grace = max(0, self.grace - dt)
         self.move_recoil(dt)
+        for rider, jump in list(self.jumps.items()):
+            if jump.advance(dt):
+                del self.jumps[rider]
 
     def splash(self, point, blocked=False):
         for i in range(10):
@@ -110,6 +116,22 @@ class Damage:
             else:
                 del self.recoil[body]
 
+    def hit_mount(self, rider, amount):
+        if rider in self.jumps:
+            return True
+        horse = getattr(rider, "mount", None)
+        if not horse:
+            return False
+        horse.hp = max(0, horse.hp - amount)
+        if not horse.hp:
+            self.recoil.pop(rider, None)
+            self.jumps[rider] = Unseat(rider, self.player)
+        return True
+
+    def hurt_rider(self, amount):
+        if not self.hit_mount(self.player.body, amount):
+            self.player.health = max(0, self.player.health - amount)
+
     def damage_enemy(self, npc, amount, melee=False):
         if not self.encounter.engage(npc):
             return False
@@ -131,6 +153,11 @@ class Damage:
                 return False
         if melee:
             self.hit_stop = 0.045
+        if self.hit_mount(npc, amount):
+            self.splash(npc.position + Vec3(0, 0.55, 0))
+            if not npc.mount:
+                sword_pose(npc, npc.sword, 0)
+            return True
         npc.hp = max(1 if sparring else 0, npc.hp - amount)
         self.splash(npc.position + Vec3(0, 1.1, 0), blocked=sparring)
         if sparring:
@@ -208,14 +235,13 @@ class Damage:
             if sparring and damage >= self.player.health:
                 self.encounter.finish_lesson("pulled_blow")
             else:
-                self.player.health = max(0, self.player.health - damage)
-                if not sparring and getattr(hero, "mount", None):
-                    horse = hero.mount
-                    horse.hp = max(0, horse.hp - damage)
-                    if not horse.hp:
-                        horse.enabled = False
-                        hero.mount = None
+                if sparring:
+                    self.player.health -= damage
+                else:
+                    self.hurt_rider(damage)
                 self.grace = cfg.HIT_GRACE
+                if hero in self.jumps:
+                    return
                 if sparring:
                     self.push(hero, -incoming, 0.34)
                 else:

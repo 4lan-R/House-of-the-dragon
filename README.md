@@ -71,9 +71,20 @@ The road east from the midpoint of the east side still leads to the Dragon Pit. 
 
 Look for the gold stable on the minimap. In King's Landing the shed stands west of the castle. In Winterfell it faces the market. On the other four approaches the shed sits opposite the training arena.
 
+Each city breeds its own horses. Look for the coat and breed in the mount prompt. All breeds have the same speed and unlimited stamina.
+
+| City | Breed and build | Coats |
+| --- | --- | --- |
+| King's Landing | Crown Courser (45 HP), tall and upright | Bay, black, chestnut |
+| Winterfell | Northern Draft (55 HP), broad with a thick neck | Snow white, iron grey, dark bay |
+| Casterly Rock | Lion Warhorse (50 HP), muscular | Gold, copper, liver chestnut |
+| The Eyrie | Vale Pony (35 HP), compact and short | Silver, slate, cream |
+| High Tide | Coastal Runner (40 HP), lean and long-legged | Sand, pearl, blue roan |
+| Storm's End | Storm Charger (60 HP), heavy with a deep chest | Coal, storm grey, seal brown |
+
 Walk up to any of the three horses and press **E**. Use **WASD** to ride, hold **Shift** to gallop without spending stamina and press **E** again on open ground to dismount. Your horse stays there until you remount or restart. Dismount before switching to a dragon, jumping or quickstepping.
 
-The bar below your stamina shows the health of your current horse or dragon. Each horse starts with 100 HP and takes the same damage as its rider from unblocked combat hits outside sparring. Dismounting keeps its current health. Restarting restores all horses.
+The bar below your stamina shows the health of your current horse or dragon. Outside sparring, unblocked attacks hit the horse first. When the horse dies, the rider jumps clear and takes no damage from that hit. Unhorsed knights switch to swords. Dismounting keeps its current health. Restarting restores all horses.
 
 Mounted city guards carry spears. They join fights when provoked. An unblocked thrust deals 50 damage. Face the knight with sword and shield equipped and hold **Z** to block.
 

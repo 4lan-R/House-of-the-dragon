@@ -103,6 +103,8 @@ class EnemyHealth:
         ):
             self.anchor.enabled = False
             return
+        if hasattr(npc, "steed"):
+            self.height = 3.4 if npc.mount else 2.15
         self.anchor.position = npc.position + Vec3(0, self.height, 0)
         if self.dragon:
             # Keep the meter below the HUD when the horns extend past the viewport.
@@ -118,6 +120,7 @@ class EnemyHealth:
                 )
                 self.anchor.scale = 0.42
         self.anchor.rotation = camera.world_rotation
-        width = self.width * npc.hp / npc.max_hp
+        target = getattr(npc, "mount", None) or npc
+        width = self.width * target.hp / target.max_hp
         self.fill.scale_x = width
         self.trail.scale_x = max(width, self.trail.scale_x - dt * self.width * 1.25)

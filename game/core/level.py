@@ -55,6 +55,7 @@ class Level:
                     z,
                     district.ground,
                     outfit=district.UNIFORM,
+                    city=district.NAME,
                     knight=i in (0, len(district.GUARD_POSTS) // 2),
                 )
                 for i, (x, z) in enumerate(district.GUARD_POSTS)
@@ -99,6 +100,7 @@ class Level:
             DragonSchool(self.world, obstacles) if district is kings_landing else None
         )
         self.collisions = CollisionWorld(obstacles, surface=surface, limit=limit)
+        self.collisions.scenery = self.scenery
         self.horses = list(stock(self)) if district else []
         if self.court:
             self.collisions.courtiers = self.court.people

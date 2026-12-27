@@ -47,9 +47,8 @@ class Combat:
                 else 0
             )
             npc.attack_time = 0
-            if getattr(npc, "knight", False):
-                npc.mount.enabled = npc.spear.enabled = True
-                npc.lance_pose()
+            if hasattr(npc, "steed"):
+                npc.reset_steed()
             npc.blade_guard = False
             if npc is self.encounter.trainer:
                 npc.reset_duel()

@@ -37,7 +37,7 @@ class EnemyAI:
         for npc in squad:
             if not npc.enabled or not npc.hp or not self.player.health:
                 continue
-            if npc in self.damage.recoil:
+            if npc in self.damage.recoil or npc in self.damage.jumps:
                 continue
             delta = hero.position - npc.position
             distance = hypot(delta.x, delta.z)

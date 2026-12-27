@@ -5,7 +5,6 @@ from math import cos, exp, hypot, pi, radians, sin
 from ursina import Vec3
 
 from game.core import settings as cfg
-from game.entities.horse import SADDLE
 
 from .animations import SWING
 from .defeat import ease
@@ -193,7 +192,9 @@ class Motion:
             self.bowstring(draw)
         if body.mount:
             body.mount.stride(speed * dt)
-            lift = SADDLE + 0.035 * sin(2 * body.mount.phase) * min(1, speed)
+            lift = body.mount.breed.saddle + 0.035 * sin(2 * body.mount.phase) * min(
+                1, speed
+            )
             if getattr(body, "knight", False):
                 body.lance_pose()
             for part in body.fade_parts:
@@ -202,5 +203,7 @@ class Motion:
                 if item is not None and item.enabled:
                     item.visual.setY(body, item.visual.getY(body) + lift)
             for sign, leg in ((-1, body.left_leg), (1, body.right_leg)):
-                leg.model.setPos(sign * 0.30, lift - 0.12, 0.12)
+                leg.model.setPos(
+                    sign * (body.mount.breed.width / 2 - 0.075), lift - 0.12, 0.12
+                )
                 leg.model.setP(28)

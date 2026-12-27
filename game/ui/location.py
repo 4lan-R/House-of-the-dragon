@@ -26,8 +26,8 @@ def update_location(game, position):
     ):
         game.hud.location("E   /   DISMOUNT")
         return
-    if not game.player.body.mount and nearest(game):
-        game.hud.location("E   /   MOUNT HORSE")
+    if not game.player.body.mount and (horse := nearest(game)):
+        game.hud.location(f"E   /   MOUNT {horse.coat.name} {horse.breed.name}".upper())
         return
     if game.level.region:
         if game.in_training_ground():

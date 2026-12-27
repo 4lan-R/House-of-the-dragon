@@ -2,13 +2,17 @@
 
 from math import hypot
 
-from game.entities.horse import COATS, SADDLE, Horse
+from ursina import Vec3
+
+from game.entities.horse import BREEDS, Horse
+from game.systems.collision import update_hitbox
 from game.world.stables import stalls
 
 
 def stock(level):
-    for coat, (x, z, yaw) in zip(COATS, stalls(level.district), strict=True):
-        horse = Horse(level.scenery, coat)
+    breed = BREEDS[level.district.NAME]
+    for index, (x, z, yaw) in enumerate(stalls(level.district)):
+        horse = Horse(level.scenery, breed, index)
         horse.home = (level, x, z, yaw)
         park(horse, level, x, z, yaw)
         yield horse
@@ -17,8 +21,8 @@ def stock(level):
 def park(horse, level, x, z, yaw, floor=0):
     horse.enabled = True
     horse.parent = level.scenery
-    horse.position = (x, floor + SADDLE, z)
-    horse.rotation_y = yaw
+    horse.position = (x, floor + horse.breed.saddle, z)
+    horse.rotation = (0, yaw, 0)
     horse.stride(0)
     level.collisions.horses.append(horse)
 
@@ -42,7 +46,11 @@ def nearest(game):
         return hypot(body.x - h.x, body.z - h.z)
 
     horse = min(game.level.collisions.horses, key=distance, default=None)
-    if horse is None or distance(horse) > 2.45 or abs(horse.y - SADDLE - body.y) > 0.1:
+    if (
+        horse is None
+        or distance(horse) > 2.45
+        or abs(horse.y - horse.breed.saddle - body.y) > 0.1
+    ):
         return None
     for i in range(1, 6):
         x = body.x + (horse.x - body.x) * i / 6
@@ -74,12 +82,83 @@ def toggle(game, horse=None):
     if horse is None or not world.walkable(horse.x, horse.z, body.y, ignore=horse):
         return
     world.horses.remove(horse)
-    body.position = (horse.x, horse.y - SADDLE, horse.z)
+    body.position = (horse.x, horse.y - horse.breed.saddle, horse.z)
     body.rotation_y = horse.rotation_y
     game.view.yaw = horse.rotation_y
     body.mount = horse
     horse.prompt = 3
     horse.parent = body
-    horse.position = (0, SADDLE, 0)
+    horse.position = (0, horse.breed.saddle, 0)
     horse.rotation_y = 0
     game.player.evade_pending = False
+
+
+class Unseat:
+    """Let the horse fall in place while the rider jumps onto clear ground."""
+
+    duration = 0.5
+
+    def __init__(self, rider, player):
+        self.rider = rider
+        self.horse = horse = rider.mount
+        self.world = world = player.collisions
+        self.player_body = player.body
+        self.hero = rider is player.body
+        self.elapsed = 0
+        self.origin = Vec3(rider.position)
+        self.height = horse.breed.saddle
+        self.offset = Vec3(0, 0, 0)
+        self.roll = 1
+        for side in (1, -1):
+            step = rider.right * side
+            if all(self.clear(self.origin + step * d) for d in (0.4, 0.8, 1.2, 1.6)):
+                self.offset = step * 1.6
+                self.roll = side
+                break
+        horse.parent = world.scenery
+        horse.position = self.origin + Vec3(0, self.height, 0)
+        horse.rotation_y = rider.rotation_y
+        horse.stride(0)
+        rider.mount = None
+        rider.y += self.height
+        if self.hero:
+            player.speed_y = 0
+            player.evade_pending = False
+        else:
+            rider.knight = False
+            rider.spear.enabled = rider.helm.enabled = False
+            rider.sword.enabled = True
+            rider.attack_time = 0
+            rider.delay = 0.85
+            update_hitbox(rider)
+
+    def clear(self, point):
+        if not self.hero and (self.player_body.position - point).length() < 1:
+            return False
+        if not self.world.walkable(point.x, point.z, point.y, ignore=self.rider):
+            return False
+        floor, ceiling = self.world.clearance(point.x, point.z, point.y)
+        return abs(floor - point.y) < 0.05 and ceiling >= point.y + self.height
+
+    def advance(self, dt):
+        self.elapsed += dt
+        t = min(1, self.elapsed / self.duration)
+        point = self.origin + self.offset * t
+        _, ceiling = self.world.clearance(point.x, point.z, self.origin.y)
+        point.y = min(
+            ceiling, self.origin.y + self.height * (1 - t) + 2.5 * t * (1 - t)
+        )
+        self.rider.position = point
+        if not self.hero:
+            update_hitbox(self.rider)
+        fall = min(1, t * 1.35)
+        self.horse.rotation_z = self.roll * 85 * fall
+        self.horse.y = (
+            self.origin.y
+            + self.height * (1 - fall)
+            + self.horse.breed.width * 0.48 * fall
+        )
+        if t >= 1:
+            self.horse.enabled = False
+            return True
+        return False

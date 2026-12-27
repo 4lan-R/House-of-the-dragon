@@ -83,7 +83,10 @@ class Player:
         y = self.body.y
         if not self.collisions.walkable(x, z, y):
             return False
-        return not self.body.mount or self.collisions.clearance(x, z, y)[1] >= y + 0.95
+        return (
+            not self.body.mount
+            or self.collisions.clearance(x, z, y)[1] >= y + self.body.mount.breed.saddle
+        )
 
     def move(self, controls: Controls, yaw: float, dt: float) -> None:
         if self.quickstep(controls, yaw, dt):

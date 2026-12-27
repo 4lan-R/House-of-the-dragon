@@ -91,7 +91,7 @@ class Rampage:
                 if victim and self.jet.touches(victim, mouth, line):
                     self.down(victim, player, damage)
                 if self.jet.touches(player.body, mouth, line):
-                    player.health = max(0, player.health - self.jet.fire_damage(dt))
+                    damage.hurt_rider(self.jet.fire_damage(dt))
 
     def tick(self, dt, player, damage):
         d = self.dragon

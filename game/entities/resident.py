@@ -71,14 +71,14 @@ class Traveler(Resident):
         self.direction = 1 if mounted else -1
         self.rotation_y = 0 if mounted else 180
         if mounted:
-            self.y = 0.95
+            self.mount = Horse(self)
+            self.y = self.mount.breed.saddle
             for side, leg in zip((-1, 1), (self.left_leg, self.right_leg)):
                 leg.x = side * 0.44
                 leg.y = 0.24
                 leg.rotation_x = 26
             for arm in (self.left_arm, self.right_arm):
                 arm.rotation_x = -48
-            self.mount = Horse(self)
             self.mount.y = 0
             Entity(
                 parent=self.head,
@@ -102,7 +102,7 @@ class Traveler(Resident):
         self.phase += step * 3.6
         if self.mounted:
             self.mount.stride(step)
-            self.y = 0.95 + 0.035 * sin(2 * self.phase)
+            self.y = self.mount.breed.saddle + 0.035 * sin(2 * self.phase)
         else:
             self.left_leg.z = 0.15 * sin(self.phase)
             self.right_leg.z = -self.left_leg.z

@@ -287,11 +287,11 @@ class DragonSchool:
                         )
                     elif self.threat.kind == "bite":
                         damage.splash(body.position + Vec3(0, 1, 0))
-                        player.health = 0
-                    else:
-                        player.health = max(
-                            0, player.health - self.threat.fire_damage(dt)
+                        damage.hurt_rider(
+                            max(player.health, body.mount.hp if body.mount else 0)
                         )
+                    else:
+                        damage.hurt_rider(self.threat.fire_damage(dt))
                     self.threat.hit = not player.health
                 elif old_kind and not self.threat.kind and self.threat.evaded:
                     self.enrage(dragon, escaped=True)
