@@ -112,6 +112,7 @@ class Riding:
             position = d.position
             school.greeting.reset()
             d.position = position
+        self.fire_view = 0
         self.active = d.away = d.saddle.enabled = True
         self.bar.anchor.enabled = False
         d.reset_idle()
@@ -313,7 +314,7 @@ class Riding:
         self.dragon.pose(self.time, None, 0, dt)
         update_bounds(self.dragon)
 
-    def tick(self, g, c, dt):
+    def tick(self, g, c, dt, elapsed):
         d = self.dragon
         self.time += dt
         self.warning = max(0, self.warning - dt)
@@ -368,7 +369,8 @@ class Riding:
         d.flying_pose(self.time, self.spread, beat, self.bank)
         if self.phase == "perched":
             d.step(self.speed * dt, dt)
-        self.attacks.tick(g, self, dt)
+        # Movement uses capped steps, but a slow frame must not extend a burst.
+        self.attacks.tick(g, self, elapsed if self.attacks.firing else dt)
         body = g.player.body
         seat = d.chest.world_position + d.up.normalized() * 0.16
         t = min(1, self.time / 0.4)
@@ -385,7 +387,16 @@ class Riding:
             leg.model.setHpr(0, 30 * t, side * 18 * t)
         g.view.zoom = 8 + self.spread * 3 + self.speed * 0.095
         flying = self.phase == "air"
-        g.view.follow(body.position, dt, flying=flying)
+        # Show the muzzle beside the rider and linger briefly on the impact.
+        opening = self.attacks.firing or self.attacks.fire_delay > 4.55
+        self.fire_view = approach(
+            self.fire_view, float(opening), dt * (5 if opening else 2)
+        )
+        yaw = radians(g.view.yaw)
+        focus = (
+            body.position + Vec3(2.3 * cos(yaw), 0.85, -2.3 * sin(yaw)) * self.fire_view
+        )
+        g.view.follow(focus, dt, flying=flying)
         g.minimap.refresh(g.level, body, dt, flying=self.phase == "air")
         label = "NO CLEAR LANDING" if self.warning else self.phase.upper()
         if self.phase == "perched":

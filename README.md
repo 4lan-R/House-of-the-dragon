@@ -134,7 +134,7 @@ Stand near a staff-carrying trainer on a gold-edged platform and press **E**. Ea
 
 | Dragon | Health | Stamina | Fire damage/sec | Burst | Claw damage |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Valerion | 125 | 100 | 25 | 3 s | 30 |
+| Valerion | 125 | 100 | 25 | 2 s | 30 |
 | Solflare | 150 | 120 | 30 | 3 s | 35 |
 | Zyrax | 225 | 150 | 40 | 4 s | 45 |
 | Karaxes | 300 | 180 | 50 | 5 s | 60 |
@@ -142,7 +142,7 @@ Stand near a staff-carrying trainer on a gold-edged platform and press **E**. Ea
 
 ### Mounted combat
 
-Valerion is the rideable dragon. Hold **X** to breathe fire and move the mouse to steer the stream. Release **X** to stop. Fire reaches up to 15 blocks from the mouth and costs 20 stamina per second. A burst lasts up to three seconds. Wait five seconds after the burst before firing again.
+Valerion is the rideable dragon. Hold **X** to breathe fire and move the mouse to steer the stream. Release **X** to stop. Fire reaches up to 15 blocks from the mouth and costs 20 stamina per second. A burst lasts up to two seconds. Wait five seconds after the burst before firing again.
 
 Tap **Z** to swipe once for 10 stamina. On the ground, face an enemy within three blocks. In flight, skim directly over a target at three blocks or lower. Claws have a one-second cooldown. You can attack while perched or flying, including while hovering.
 

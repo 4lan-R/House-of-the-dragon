@@ -20,7 +20,7 @@ class DragonStats:
 
 
 STATS = {
-    "Valerion": DragonStats(125, 100, 25, 3, 30),
+    "Valerion": DragonStats(125, 100, 25, 2, 30),
     "Solflare": DragonStats(150, 120, 30, 3, 35),
     "Zyrax": DragonStats(225, 150, 40, 4, 45),
     "Karaxes": DragonStats(300, 180, 50, 5, 60),
@@ -142,16 +142,27 @@ class DragonCombat:
         d.jaw.rotation_x = 34
         mouth = self.jet.mouth()
         # A perched dragon can put its snout beyond a thin wall.
-        if not g.combat.ai.clear_line(d.position + Vec3(0, 1, 0), mouth):
+        origin = d.position + Vec3(0, 1, 0)
+        if not g.combat.ai.clear_line(origin, mouth):
+            g.combat.damage.burning.ignite(
+                origin + clip(g.level, origin, mouth - origin)
+            )
             return
         heading = radians(d.rotation_y + yaw)
         slope = radians(pitch)
         ray = Vec3(sin(heading) * cos(slope), -sin(slope), cos(heading) * cos(slope))
         line = clip(g.level, mouth, ray * FIRE_REACH)
+        if line.length_squared() < (FIRE_REACH - 0.001) ** 2:
+            g.combat.damage.burning.ignite(mouth + line)
         self.jet.elapsed = ride.time
         self.jet.flame(mouth + line, 1, extend=False)
         for actor in g.combat.actors:
             if not actor.enabled or not actor.hp or actor is g.combat.encounter.trainer:
+                continue
+            if (
+                abs(actor.x - mouth.x) > FIRE_REACH + 2
+                or abs(actor.z - mouth.z) > FIRE_REACH + 2
+            ):
                 continue
             if not self.jet.touches(actor, mouth, line):
                 continue

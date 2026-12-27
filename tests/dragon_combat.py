@@ -41,10 +41,16 @@ def run():
     g.input("x")
     advance(25)
     print(n.hp, ride.energy, ride.attacks.jet.mouth())
+    burning = g.combat.damage.burning
+    assert any(f.actor is n for f in burning.pool)
+    assert n.rotation_x < 0 and not g.combat.damage.pixels
     assert n.hp == 75 and abs(ride.energy - 80) < 0.01
     assert all(p.enabled for p in d.fire)
     assert g.hud.dragon_stamina.value == 80
-    advance(10, Controls(look_x=0.02))
+    g.view.yaw = 140
+    advance(1)
+    assert abs(d.fire[8].world_rotation_y - 140) < 0.1
+    advance(9, Controls(look_x=0.02))
     hp = n.hp
     advance(5)
     assert n.hp == hp and d.rotation_y != 0
@@ -53,12 +59,20 @@ def run():
     g.input("x")
     assert not ride.attacks.firing
     advance(70)
+    assert not any(f.life for f in burning.pool)
+    assert n.rotation_x == n.rotation_z == 0
     assert abs(ride.energy - 68) < 0.01
     advance(20)
     assert 68 < ride.energy < 76
     advance(40)
     g.input("x")
-    advance(75)
+    energy = ride.energy
+    # At 10 FPS the movement step is capped, but breath still ends at two seconds.
+    for _ in range(19):
+        g.tick(Controls(), 0.1)
+    assert ride.attacks.firing
+    g.tick(Controls(), 0.1)
+    assert abs(energy - ride.energy - 40) < 0.01
     assert not ride.attacks.firing and ride.attacks.fire_delay > 4.9
     n = mount()
     n.position = (0, 0, -43)
@@ -86,6 +100,7 @@ def run():
     g.view.pitch = 40
     g.input("x")
     advance(10)
+    assert any(f.life and f.actor is None for f in g.combat.damage.burning.pool)
     print("air fire", n.hp, ride.attacks.jet.mouth())
     assert n.hp < 40
     ride.energy = 1

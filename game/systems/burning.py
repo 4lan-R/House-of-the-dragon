@@ -11,8 +11,17 @@ class Blaze:
         self.bits = [
             Entity(parent=self.root, model="cube", color=color.hex("#" + tint))
             for tint in (
-                "ff4815", "ff7520", "ff4815", "ff9720", "ff6315",
-                "ffbf26", "fff087", "ffda40", "ffb429", "594547", "846862",
+                "ff4815",
+                "ff7520",
+                "ff4815",
+                "ff9720",
+                "ff6315",
+                "ffbf26",
+                "fff087",
+                "ffda40",
+                "ffb429",
+                "594547",
+                "846862",
             )
         ]
         self.actor = None
@@ -46,9 +55,13 @@ class Blaze:
             phase = (t * (0.86 if smoke else 2.5) + i * 0.381) % 1
             angle = i * 2.4 + phase * 0.6
             radius = (0.38 if i < 5 else 0.18) + 0.09 * sin(t * 9 + i)
-            height = (0.85 + phase if smoke else phase * (1.6 if spark else 0.75))
+            height = 0.85 + phase if smoke else phase * (1.6 if spark else 0.75)
             width = (0.06 if spark else 0.38 * (1 - phase * 0.82)) * strength
-            bit.setPos(cos(angle)*radius, height*strength + width*0.6, sin(angle)*radius)
+            bit.setPos(
+                cos(angle) * radius,
+                height * strength + width * 0.6,
+                sin(angle) * radius,
+            )
             bit.setScale(width, width * (1 if smoke else 1.85), width)
             bit.setHpr(i * 45, 18 * sin(angle), 17 * cos(angle))
 
@@ -60,8 +73,13 @@ class Burning:
 
     def ignite(self, point, actor=None):
         for fire in self.pool:
-            if fire.life and fire.actor is actor and (
-                actor is not None or (fire.root.position - point).length_squared() < 0.5
+            if (
+                fire.life
+                and fire.actor is actor
+                and (
+                    actor is not None
+                    or (fire.root.position - point).length_squared() < 0.5
+                )
             ):
                 fire.life = 1.25
                 return

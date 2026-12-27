@@ -313,6 +313,7 @@ class Game(Entity):
         if self.menu.page:
             return
         self.ridges.follow(self.level, self.player.body)
+        elapsed = dt
         dt = min(dt, MAX_DT)
         self.atmosphere(dt)
         if self.combat.damage.hit_stop:
@@ -331,7 +332,7 @@ class Game(Entity):
                 ):
                     if dragon is not self.ride.dragon and dragon.hp:
                         dragon.pose(self.ride.time + i * 1.7, None, 0, dt)
-            self.ride.tick(self, controls, dt)
+            self.ride.tick(self, controls, dt, elapsed)
             self.combat.damage.tick(dt)
             self.combat.damage.effects(dt)
             if self.combat.encounter.active:

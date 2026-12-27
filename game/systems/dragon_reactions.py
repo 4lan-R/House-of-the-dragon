@@ -355,35 +355,40 @@ class Threat:
             extension = min(extension, max(0, target.y - d.y) / -line.y)
         if extend:
             line *= 1 + extension
-        right, up = d.right.normalized(), d.up.normalized()
+        length = line.length()
+        yaw = atan2(line.x, line.z)
+        pitch = atan2(-line.y, hypot(line.x, line.z))
+        right = Vec3(cos(yaw), 0, -sin(yaw))
+        up = line.normalized().cross(right)
+        t = self.elapsed
+        # Overlapping slices keep the core connected even during a fast sweep.
+        count = len(d.fire)
         for i, spark in enumerate(d.fire):
-            f = ((i / len(d.fire) + self.elapsed * 2.1) % 1) * progress
-            angle = i * 2.4 + self.elapsed * 15
-            width = (
-                (0.19 + 0.46 * f)
-                * (0.94 + 0.14 * sin(angle))
-                * progress
-                * (0.7 + d.scale_x)
-            )
+            f = (i + 0.5) / count
+            angle = f * 17 - t * 21
+            width = (0.22 + f * 0.62) * (0.7 + d.scale_x) * progress
+            drift = right * sin(angle) + up * cos(angle * 1.3)
             spark.enabled = True
             spark.world_position = (
-                mouth + line * f + (right * cos(angle) + up * sin(angle)) * width * 0.35
+                mouth + line * (f * progress) + drift * (width * 0.14)
             )
-            spark.scale = (
-                Vec3(width, width, max(width, line.length() * 0.12 * progress))
-                / d.scale_x
-            )
-            spark.rotation_z = angle * 40
+            size = width * (1 + 0.14 * cos(angle))
+            spark.scale = Vec3(size, size, length * progress * 1.32 / count) / d.scale_x
+            spark.world_rotation = (degrees(pitch), degrees(yaw), angle * 21)
         for i, ember in enumerate(d.embers):
-            f = ((i / len(d.embers) + self.elapsed * 1.4) % 1) * progress
+            f = (i / len(d.embers) + t * 1.63) % 1
+            angle = i * 2.4 + t * 3
+            spread = (0.13 + f * 0.85) * progress
             ember.enabled = True
             ember.world_position = (
                 mouth
-                + line * f
-                + up * (1.55 * f * f)
-                + right * (sin(i * 2.4) * f * 0.76)
+                + line * (f * progress)
+                + (right * cos(angle) + up * sin(angle)) * spread
+                + up * (0.6 * f * f * progress)
             )
-            ember.scale = (0.11 - 0.08 * f) * progress / d.scale_x
+            width = (0.11 + 0.24 * sin(pi * f)) * progress
+            ember.scale = Vec3(width, width, width * 2.3) / d.scale_x
+            ember.world_rotation = (degrees(pitch), degrees(yaw), angle * 35)
 
         return mouth, line
 
