@@ -10,6 +10,18 @@ HEART = ("0110110", "1111111", "1111111", "0111110", "0011100", "0001000")
 BOLT = ("00111", "01110", "11100", "11111", "00110", "01100", "01000")
 
 
+HORSE = ("0101000", "0111100", "1110110", "1111111", "1110011", "1111000", "1111100")
+DRAGON = (
+    "100000001",
+    "110101011",
+    "111111111",
+    "101111101",
+    "001010100",
+    "000111000",
+    "000010000",
+)
+
+
 def tile(parent, x, y, z, width, height, tint, *, left=False):
     return Entity(
         parent=parent,
@@ -77,6 +89,16 @@ class Hud:
         tile(plate, 0.207, -0.051, -0.002, 0.414, 0.003, "#99774f")
         self.health = Meter(plate, 0.022, HEART, "#e53c50", "#ff9290", MAX_HEALTH)
         self.stamina = Meter(plate, -0.022, BOLT, "#32bb94", "#91f3bf", MAX_STAMINA)
+        self.mount_panel = Entity(parent=plate, y=-0.076, enabled=False)
+        tile(self.mount_panel, 0.207, 0, 0, 0.414, 0.048, "#181422")
+        tile(self.mount_panel, 0.207, -0.024, -0.002, 0.414, 0.003, "#99774f")
+        self.mount_meters = []
+        for icon, tint, shine in (
+            (HORSE, "#e9a444", "#ffe99c"),
+            (DRAGON, "#8f75ea", "#d5c2ff"),
+        ):
+            row = Entity(parent=self.mount_panel, enabled=False)
+            self.mount_meters.append((row, Meter(row, 0, icon, tint, shine, 100)))
         self.defeat = Text(
             text="You fell. Press R to restart",
             origin=(0, 0),
@@ -167,6 +189,18 @@ class Hud:
             self.loadout.text = (
                 f"{label}     ARROWS  {ammo}/{MAX_ARROWS}     HITS  {hits}"
             )
+
+    def mount_health(self, mount, *, dragon=False):
+        self.mount_panel.enabled = mount is not None
+        if mount is None:
+            return
+        for i, (row, meter) in enumerate(self.mount_meters):
+            row.enabled = i == int(dragon)
+            if row.enabled:
+                if meter.maximum != mount.max_hp:
+                    meter.maximum = mount.max_hp
+                    meter.value = None
+                meter.set(mount.hp)
 
     def vitals(self, health: int, stamina: float) -> None:
         self.health.set(health)

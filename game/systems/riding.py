@@ -394,6 +394,6 @@ class Riding:
         if self.phase == "air" and not self.warning:
             label = f"ALT {round(height)}    SPEED {round(self.speed)}"
         g.hud.location(label)
-        stats = f"VALERION    HP {d.hp}    STAMINA {int(self.energy)}"
+        stats = f"VALERION    STAMINA {int(self.energy)}"
         if g.hud.loadout.text != stats:
             g.hud.loadout.text = stats

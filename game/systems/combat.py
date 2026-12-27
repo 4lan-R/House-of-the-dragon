@@ -47,6 +47,9 @@ class Combat:
                 else 0
             )
             npc.attack_time = 0
+            if getattr(npc, "knight", False):
+                npc.mount.enabled = npc.spear.enabled = True
+                npc.lance_pose()
             npc.blade_guard = False
             if npc is self.encounter.trainer:
                 npc.reset_duel()
@@ -67,6 +70,9 @@ class Combat:
             if npc.waiting or not npc.hp:
                 continue
             npc.attack_time = 0
+            if getattr(npc, "knight", False):
+                npc.mount.enabled = npc.spear.enabled = True
+                npc.lance_pose()
             npc.blade_guard = False
             if npc is self.encounter.trainer:
                 npc.reset_duel()

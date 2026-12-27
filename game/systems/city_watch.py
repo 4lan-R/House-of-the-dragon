@@ -17,7 +17,10 @@ def city_guards(world):
             posts.append((side * 22, z))
         for x in (31, 44, 54):
             posts.append((side * x, 3))
-    guards = [Guard(world, i, x, z, ground) for i, (x, z) in enumerate(posts)]
+    guards = [
+        Guard(world, i, x, z, ground, knight=abs(z) == 22 and abs(x) == 3.6)
+        for i, (x, z) in enumerate(posts)
+    ]
     for side in (-1, 1):
         for along in (-42, -12, 12, 42):
             for axis in ("x", "z"):

@@ -41,6 +41,8 @@ class EnemyHealth:
         else:
             self.width = 1.22 if npc.shield else 1.0
             self.height = 2.43 if npc.shield else 2.15
+            if getattr(npc, "knight", False):
+                self.height = 3.4
         self.anchor = Entity()
         self.marker = Entity(
             parent=self.anchor,

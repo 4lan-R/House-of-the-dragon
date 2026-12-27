@@ -20,6 +20,7 @@ class Character(Entity):
             model=instance(body.torso(style.outfit)), double_sided=True, **kwargs
         )
         self.style = style
+        self.mount = None
         self.head = Entity(
             parent=self, model=instance(body.head(style)), double_sided=True
         )

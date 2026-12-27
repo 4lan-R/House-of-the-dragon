@@ -1,6 +1,6 @@
 from math import atan2, degrees, exp
 
-from ursina import Entity, color, scene, time, window
+from ursina import Entity, Vec3, color, scene, time, window
 
 from game.core.audio import WorldAudio
 from game.core.input import Controls, handle_input, read_controls
@@ -11,6 +11,7 @@ from game.entities.character.dragon_defeat import DragonDefeat
 from game.entities.embers import Embers
 from game.entities.player import Player
 from game.entities.weapons import Arsenal
+from game.systems.horseback import reset_horses
 from game.systems.projectiles import clear_arrows
 from game.systems.riding import Riding
 from game.ui.enemy_health import update_bars
@@ -193,6 +194,7 @@ class Game(Entity):
         self.start_region(kings_landing)
 
     def reset(self) -> None:
+        reset_horses(self)
         for other in self.regions.values():
             if other.weather:
                 other.weather.intensity = 1.0 if other is self.level else 0.0
@@ -232,6 +234,7 @@ class Game(Entity):
         else:
             self.hud.score(0, len(self.embers.items))
         self.hud.vitals(self.player.health, self.player.stamina)
+        self.update_mount_health()
         self.view.follow(self.player.body.position, 0)
         self.minimap.refresh(self.level, self.player.body)
         for bar in self.health_bars:
@@ -262,6 +265,16 @@ class Game(Entity):
 
     def input(self, key: str) -> None:
         handle_input(self, key)
+        if key == "e":
+            self.update_mount_health()
+
+    def update_mount_health(self):
+        if self.ride and self.ride.active:
+            self.hud.mount_health(self.ride.dragon, dragon=True)
+        else:
+            self.hud.mount_health(
+                self.player.body.mount if self.player.health else None
+            )
 
     def set_target(self, target):
         self.target = target
@@ -317,6 +330,7 @@ class Game(Entity):
                     if dragon is not self.ride.dragon and dragon.hp:
                         dragon.pose(self.ride.time + i * 1.7, None, 0, dt)
             self.ride.tick(self, controls, dt)
+            self.update_mount_health()
             update_bars(self.health_bars, dt)
             return
         if self.ride and self.ride.dragon.away and self.ride.level is self.level:
@@ -377,8 +391,11 @@ class Game(Entity):
             self.hud.wave.text = label
         self.hud.weapon(self.weapons.equipped, self.weapons.hits, self.weapons.ammo)
         self.hud.vitals(self.player.health, self.player.stamina)
+        self.update_mount_health()
         if not self.player.health:
             body = self.player.body
+            if body.mount:
+                body.mount.enabled = False
             threat = self.level.school.threat if self.level.school else None
             if threat and threat.hit and threat.kind == "bite":
                 fall = DragonDefeat(
@@ -430,7 +447,7 @@ class Game(Entity):
                         ),
                     )
             self.view.follow(
-                position,
+                position + Vec3(0, 0.85, 0) if self.player.body.mount else position,
                 dt,
                 encounter=bool(reaction),
                 proximity=proximity,

@@ -36,7 +36,7 @@ class Player:
 
     def jump(self) -> None:
         floor, _ = self.collisions.clearance(self.body.x, self.body.z, self.body.y)
-        if self.health and abs(self.body.y - floor) < 0.00001:
+        if not self.body.mount and self.health and abs(self.body.y - floor) < 0.00001:
             self.speed_y = JUMP_SPEED
 
     def quickstep(self, controls, yaw, dt):
@@ -79,28 +79,39 @@ class Player:
             self.body.position = (x, y, z)
         return True
 
+    def can_move(self, x, z):
+        y = self.body.y
+        if not self.collisions.walkable(x, z, y):
+            return False
+        return not self.body.mount or self.collisions.clearance(x, z, y)[1] >= y + 0.95
+
     def move(self, controls: Controls, yaw: float, dt: float) -> None:
         if self.quickstep(controls, yaw, dt):
             return
         player = self.body
+        if player.mount:
+            player.mount.prompt = max(0, player.mount.prompt - dt)
         a, b = controls.right, controls.forward
         s, c = sin(radians(yaw)), cos(radians(yaw))
         dx, dz = a * c + b * s, b * c - a * s
         sprint = controls.running and not self.exhausted
         moved = False
         if a or b:
-            step = dt * (RUN_SPEED if sprint else WALK_SPEED) / hypot(dx, dz)
+            speed = RUN_SPEED if sprint else WALK_SPEED
+            if player.mount:
+                speed = 13 if controls.running else 8
+            step = dt * speed / hypot(dx, dz)
             start_x, start_z = player.x, player.z
             heading = degrees(atan2(dx, dz))
             player.rotation_y = heading
-            if self.collisions.walkable(player.x + dx * step, player.z, player.y):
+            if self.can_move(player.x + dx * step, player.z):
                 player.x += dx * step
-            if self.collisions.walkable(player.x, player.z + dz * step, player.y):
+            if self.can_move(player.x, player.z + dz * step):
                 player.z += dz * step
             if (player.x, player.z) != (start_x, start_z):
                 moved = True
         self.recovery_delay = max(0, self.recovery_delay - dt)
-        if sprint and moved:
+        if sprint and moved and not player.mount:
             self.stamina = max(0, self.stamina - settings.SPRINT_COST * dt)
             self.exhausted = self.stamina == 0
         elif not self.recovery_delay:

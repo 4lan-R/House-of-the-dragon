@@ -51,7 +51,19 @@ class EnemyAI:
             if sparring:
                 npc.prepare(dt, distance)
             aim = hero.position + Vec3(0, 1, 0)
-            if npc.bow:
+            if getattr(npc, "knight", False):
+                if (
+                    not npc.attack_time
+                    and not npc.delay
+                    and not winding
+                    and distance <= 3.25
+                    and abs(delta.y) < 1.2
+                ):
+                    npc.attack_time = 0.001
+                    npc.connected = False
+                    winding = True
+                self.knight(npc, hero, delta, distance, dt)
+            elif npc.bow:
                 self.archer(npc, hero, aim, distance, dt)
             elif npc.blade_guard and npc.delay:
                 sword_pose(npc, npc.sword, SWING[1][0], 1)
@@ -120,6 +132,32 @@ class EnemyAI:
                 self.step(
                     npc, hero, npc.right * (1 if npc.home.x >= 0 else -1), dt * 1.25
                 )
+
+    def knight(self, npc, hero, delta, distance, dt):
+        if not npc.attack_time:
+            if distance > 3.25 or abs(delta.y) >= 1.2:
+                self.paths.advance(npc, hero, dt * 1.55)
+                update_hitbox(npc)
+            return
+        npc.attack_time += dt
+        if 0.3 <= npc.attack_time < 0.3 + dt:
+            play("swing", npc.position, rate=0.8)
+        if 0.4 <= npc.attack_time <= 0.52 and not npc.connected:
+            forward = delta.dot(npc.forward)
+            lateral = delta.dot(npc.right)
+            if (
+                0 < forward <= 3.65
+                and abs(lateral - 0.17) < 0.78
+                and abs(delta.y) < 1.2
+                and self.clear_line(
+                    npc.position + Vec3(0, 1.7, 0), hero.position + Vec3(0, 1, 0)
+                )
+            ):
+                npc.connected = True
+                self.damage.hit_hero(-delta, cfg.MAX_HEALTH // 2, attacker=npc)
+        if npc.attack_time >= 0.86:
+            npc.attack_time = 0
+            npc.delay = 1.05
 
     @staticmethod
     def touches(npc, hero):

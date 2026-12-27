@@ -10,6 +10,7 @@ from game.world import (
     kings_landing,
     lower_ward,
     north_road,
+    stables,
     wilderness,
     winterfell,
 )
@@ -60,6 +61,7 @@ def city_floor(b, rng):
 def city_structures(b, finish, rng):
     for area in (kings_landing, lower_ward, dragon_pit):
         area.buildings(b, finish)
+    stables.shed(kings_landing, b, finish)
     wilderness.landmarks(b, finish)
     for route in ROUTES:
         route.road(b, finish, city=True)
@@ -71,11 +73,14 @@ def region_floor(region, b, rng):
     region.paving(b)
     if region is winterfell:
         north_road.floor(b, True)
+    else:
+        stables.platform(region, b)
     arena_floor(region, b)
 
 
 def region_structures(region, b, finish, rng):
     region.buildings(b, finish)
+    stables.shed(region, b, finish)
     if region is winterfell:
         north_road.scenery(b, finish, True)
 

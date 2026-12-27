@@ -154,7 +154,9 @@ class Damage:
         npc.attack_time = 0
         # A swordsman recovers into a short guard after a close hit.
         # A well-timed player parry still earns a full opening.
-        npc.blade_guard = bool(melee and npc.sword)
+        npc.blade_guard = bool(
+            melee and npc.sword and not getattr(npc, "knight", False)
+        )
         npc.delay = (
             cfg.STAGGER_TIME if npc.blade_guard else max(npc.delay, cfg.STAGGER_TIME)
         )
@@ -207,6 +209,12 @@ class Damage:
                 self.encounter.finish_lesson("pulled_blow")
             else:
                 self.player.health = max(0, self.player.health - damage)
+                if not sparring and getattr(hero, "mount", None):
+                    horse = hero.mount
+                    horse.hp = max(0, horse.hp - damage)
+                    if not horse.hp:
+                        horse.enabled = False
+                        hero.mount = None
                 self.grace = cfg.HIT_GRACE
                 if sparring:
                     self.push(hero, -incoming, 0.34)

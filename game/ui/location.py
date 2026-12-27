@@ -3,6 +3,7 @@
 from math import cos, radians
 
 from game.entities.resident import nearby_merchant
+from game.systems.horseback import nearest
 from game.world import (
     dragon_pit,
     forest_trail,
@@ -18,6 +19,16 @@ from game.world.wilderness import landmark_name
 
 
 def update_location(game, position):
+    if (
+        game.player.body.mount
+        and game.player.body.mount.prompt > 0
+        and not game.combat.encounter.active
+    ):
+        game.hud.location("E   /   DISMOUNT")
+        return
+    if not game.player.body.mount and nearest(game):
+        game.hud.location("E   /   MOUNT HORSE")
+        return
     if game.level.region:
         if game.in_training_ground():
             game.hud.location("TRAINING ARENA   /   " + game.trainer.title.upper())

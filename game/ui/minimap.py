@@ -26,6 +26,7 @@ INK = "#211b29"
 GOLD = "#e6bd78"
 ROAD = "#e0c696"
 BUILDINGS = {
+    "stable": "#ffcc52",
     "winter_cottage": "#836653",
     "forge": "#bc582c",
     "northern_hall": "#546886",

@@ -26,6 +26,7 @@ class CollisionWorld:
         self.limit = limit
         self.actors = []
         self.residents = []
+        self.horses = []
         self.courtiers = []
         self.gate = None
         # Index the same voxel boxes used by the renderer, including overhangs.
@@ -128,6 +129,13 @@ class CollisionWorld:
         if any(
             n is not ignore and (n.x - x) ** 2 + (n.z - z) ** 2 < 0.9**2
             for n in self.residents
+        ):
+            return False
+        if any(
+            abs(h.y - y) < 1.8
+            and h is not ignore
+            and (h.x - x) ** 2 + (h.z - z) ** 2 < 1.05**2
+            for h in self.horses
         ):
             return False
         if y < 2 and any(

@@ -4,6 +4,8 @@ from ursina import held_keys, mouse
 
 from game.core.settings import PARRY_WINDOW
 from game.entities.resident import nearby_merchant
+from game.systems.horseback import nearest
+from game.systems.horseback import toggle as toggle_horse
 from game.world.frontier import at_camp
 
 
@@ -52,7 +54,23 @@ def handle_input(game, key: str) -> None:
         game.reset()
     elif game.ride and game.ride.active:
         game.ride.input(game, key)
-    elif key == "e" and game.player.health and game.ride and game.ride.mount(game):
+    elif key == "e" and game.player.health:
+        if game.player.body.mount:
+            toggle_horse(game)
+        elif (horse := nearest(game)) is not None:
+            toggle_horse(game, horse)
+        elif game.ride and game.ride.mount(game):
+            return
+        elif game.level.school:
+            if at_camp(game.player.body.x, game.player.body.z) or nearby_merchant(
+                game.player.body, game.level.collisions.residents
+            ):
+                game.weapons.refill()
+            else:
+                game.level.school.command(game.player.body)
+        elif game.in_training_ground():
+            game.weapons.refill()
+    elif game.player.body.mount and key in ("space", "c"):
         return
     elif key == "c" and game.player.health and not game.weapons.swing:
         game.player.evade_pending = True
@@ -101,14 +119,5 @@ def handle_input(game, key: str) -> None:
             )
     elif key == "f" and game.player.health:
         game.weapons.practice(game.view.yaw)
-    elif key == "e" and game.player.health and game.level.school:
-        if at_camp(game.player.body.x, game.player.body.z) or nearby_merchant(
-            game.player.body, game.level.collisions.residents
-        ):
-            game.weapons.refill()
-        else:
-            game.level.school.command(game.player.body)
-    elif key == "e" and game.player.health and game.in_training_ground():
-        game.weapons.refill()
     elif key in ("scroll up", "scroll down"):
         game.view.scroll(1 if key == "scroll down" else -1)

@@ -67,6 +67,16 @@ The road east from the midpoint of the east side still leads to the Dragon Pit. 
 | **High Tide** | **Storm's End** |
 | ![Teal sails beside the harbor](docs/screenshots/high-tide.jpg) | ![Rain over the round fortress](docs/screenshots/storms-end.jpg) |
 
+### Horses and knights
+
+Look for the gold stable on the minimap. In King's Landing the shed stands west of the castle. In Winterfell it faces the market. On the other four approaches the shed sits opposite the training arena.
+
+Walk up to any of the three horses and press **E**. Use **WASD** to ride, hold **Shift** to gallop without spending stamina and press **E** again on open ground to dismount. Your horse stays there until you remount or restart. Dismount before switching to a dragon, jumping or quickstepping.
+
+The bar below your stamina shows the health of your current horse or dragon. Each horse starts with 100 HP and takes the same damage as its rider from unblocked combat hits outside sparring. Dismounting keeps its current health. Restarting restores all horses.
+
+Mounted city guards carry spears. They join fights when provoked. An unblocked thrust deals 50 damage. Face the knight with sword and shield equipped and hold **Z** to block.
+
 ### Casterly Rock
 
 Follow the west bridge into the sandstone mountain. Turn left at the split for Miners' Row or right for the gold market. Both paths loop back to the bridge. Continue through the gold-domed gate, under the cliff and past the gallery stairs to find the Lion Hall. Approach Queen Maris, Prince Edric and Prince Alden for their greetings. Lord Gilt attends court in King's Landing.

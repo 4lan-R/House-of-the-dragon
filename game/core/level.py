@@ -12,6 +12,7 @@ from game.systems.collision import CollisionWorld
 from game.systems.combat import Combat
 from game.systems.court import Court, RegionalCourt
 from game.systems.dragon_school import DragonSchool
+from game.systems.horseback import stock
 from game.systems.waves import Encounter, RegionalEncounter
 from game.ui.enemy_health import EnemyHealth
 from game.world import kings_landing, winter_village, winterfell
@@ -47,7 +48,15 @@ class Level:
             self.guards = city_guards(self.world)
         elif self.region:
             self.guards = [
-                Guard(self.scenery, i, x, z, district.ground, outfit=district.UNIFORM)
+                Guard(
+                    self.scenery,
+                    i,
+                    x,
+                    z,
+                    district.ground,
+                    outfit=district.UNIFORM,
+                    knight=i in (0, len(district.GUARD_POSTS) // 2),
+                )
                 for i, (x, z) in enumerate(district.GUARD_POSTS)
             ]
         elif district is None:
@@ -90,6 +99,7 @@ class Level:
             DragonSchool(self.world, obstacles) if district is kings_landing else None
         )
         self.collisions = CollisionWorld(obstacles, surface=surface, limit=limit)
+        self.horses = list(stock(self)) if district else []
         if self.court:
             self.collisions.courtiers = self.court.people
         if self.school:

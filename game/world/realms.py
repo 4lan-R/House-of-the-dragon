@@ -6,6 +6,7 @@ from math import atan2, ceil, degrees, floor
 from random import Random
 
 from game.world import strongholds
+from game.world.stables import SPUR
 
 # Distances from the center of the Lower Ward, measured along each road.
 CENTER = 174
@@ -75,6 +76,13 @@ class Realm:
 
     def ground(self, x, z):
         u, v = self.local(x, z)
+        if (
+            -15 <= u <= -5
+            and abs(v - SPUR) <= 6
+            or -5 <= u <= 0
+            and abs(v - SPUR) <= 2.5
+        ):
+            return 0
         # At open junctions the planks meet the side street at the full deck width.
         half = 3.5 if floor(v) in getattr(self.castle, "JUNCTION", ()) else ROAD_HALF
         if abs(u) <= half and -84 <= v <= 0:
@@ -119,6 +127,8 @@ class Realm:
             for s in (-1, 1):
                 if v in getattr(self.castle, "JUNCTION", ()):
                     continue
+                if s < 0 and abs(v + 0.5 - SPUR) < 2.5:
+                    continue
                 place(s * 3.36, 0.04, v + 0.5, 0.24, 0.23, 1, "624f49")
                 if v % 5 == 0:
                     place(s * 3, -self.depth, v, 0.58, self.depth, 0.65, "504550")
@@ -161,6 +171,9 @@ class Realm:
             x, z = self.xy(l, back)
             a, b = self.xy(r, front)
             rect(min(x, a), min(z, b), max(x, a), max(z, b), "#" + self.palette[2])
+        x, z = self.xy(-15, SPUR - 6)
+        a, b = self.xy(-5, SPUR + 6)
+        rect(min(x, a), min(z, b), max(x, a), max(z, b), "#ae8558")
         self.draw_road(rect, False)
         for path in getattr(self.castle, "ROADS", ()):
             for start, end in pairwise(path):
