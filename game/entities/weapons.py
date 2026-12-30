@@ -124,7 +124,12 @@ class Arsenal:
             if target in self.cut_targets:
                 return
             self.cut_targets.add(target)
-        if school and target in school.dragons:
+        wild = self.player.collisions.wild
+        if wild and target is wild.dragon:
+            if not target.hp:
+                return
+            target.hp = max(0, target.hp - cfg.HERO_DAMAGE)
+        elif school and target in school.dragons:
             if not school.strike(target, cfg.HERO_DAMAGE):
                 return
         elif target in self.player.collisions.actors:
@@ -210,6 +215,8 @@ class Arsenal:
 
     def target_at(self, point):
         world = self.player.collisions
+        if world.wild and world.contains(world.wild.dragon, point):
+            return world.wild.dragon
         if world.school and point.x > 110:
             for dragon in world.school.dragons:
                 if world.contains(dragon, point):

@@ -10,7 +10,14 @@ from game.entities.character import Character
 from game.entities.character.equipment import block
 from game.entities.guards import guard_style
 from game.entities.wyvern import Wyvern
-from game.entities.wyvern_style import BLACK, STYLES
+from game.entities.wyvern_style import (
+    BLACK,
+    SCARLET,
+    STYLES,
+    VEGAAR,
+    VEGAAR_SCALE,
+    Handling,
+)
 from game.systems.collision import update_hitbox
 from game.systems.dragon_combat import STATS
 from game.systems.dragon_rage import Rampage
@@ -22,6 +29,7 @@ from game.systems.dragon_reactions import (
     update_bounds,
 )
 from game.world.dragon_pit import CENTERS, CUES, ROOSTS, SIZES, STATIONS, STEPS, tier
+from game.world.dragonstone import ELDER_ROOST
 
 DURATION = 3.4
 
@@ -56,6 +64,27 @@ class Keeper(Character):
     def signal(self, amount):
         self.right_arm.rotation_x = -26 - 86 * amount
         self.left_arm.rotation_x = -24 * amount
+
+
+def register_dragon(dragon, obstacles):
+    dragon.handling = Handling.for_size(dragon.scale_x, SIZES[0][0])
+    dragon.stats = STATS[dragon.style.label]
+    dragon.max_hp = dragon.stats.health
+    dragon.fire_dps = dragon.stats.fire_dps
+    dragon.opacity = 1
+    dragon.fade_parts = (
+        *dragon.feet,
+        dragon.chest,
+        dragon.neck,
+        dragon.head,
+        dragon.eyes,
+        dragon.jaw,
+        *dragon.wings,
+        *dragon.tail,
+    )
+    dragon.mobile_obstacle = True
+    update_bounds(dragon)
+    obstacles.append((dragon, dragon.hitbox))
 
 
 class DragonSchool:
@@ -96,27 +125,15 @@ class DragonSchool:
                 k.enabled = False
                 obstacles.append((k, k.hitbox))
             self.reserves[d] = team
+        melys = next(d for d in self.dragons if d.style is SCARLET)
+        self.elder = Wyvern(world, ELDER_ROOST, VEGAAR_SCALE * melys.scale_x, 1, VEGAAR)
+        self.elder.away = False
+        self.register(self.elder, obstacles)
         self.reset()
 
     def register(self, dragon, obstacles):
         self.dragons.append(dragon)
-        dragon.stats = STATS[dragon.style.label]
-        dragon.max_hp = dragon.stats.health
-        dragon.fire_dps = dragon.stats.fire_dps
-        dragon.opacity = 1
-        dragon.fade_parts = (
-            *dragon.feet,
-            dragon.chest,
-            dragon.neck,
-            dragon.head,
-            dragon.eyes,
-            dragon.jaw,
-            *dragon.wings,
-            *dragon.tail,
-        )
-        dragon.mobile_obstacle = True
-        update_bounds(dragon)
-        obstacles.append((dragon, dragon.hitbox))
+        register_dragon(dragon, obstacles)
 
     def reset(self):
         for rage in self.rages.values():
@@ -132,6 +149,7 @@ class DragonSchool:
         self.completed = set()
         for keeper in self.keepers:
             keeper.signal(0)
+        self.elder.position = ELDER_ROOST
         for dragon in self.dragons:
             dragon.hp = dragon.max_hp
             dragon.rotation_y = dragon.facing * 90
@@ -159,6 +177,10 @@ class DragonSchool:
 
     def enrage(self, dragon, escaped=False):
         if dragon in self.rages or not dragon.hp or dragon is self.player_dragon:
+            return
+        if dragon is self.elder:
+            if not escaped:
+                self.provoked = dragon
             return
         keeper = next(k for k in self.keepers if k.target is dragon)
         self.calmed.discard(dragon)
@@ -199,6 +221,11 @@ class DragonSchool:
             ):
                 continue
             distance = hypot(body.x - d.x, body.z - d.z)
+            if d is self.elder:
+                if d is self.provoked and not d.away and distance < 18:
+                    attacker = d
+                    break
+                continue
             if d in self.calmed:
                 if distance < FIRE_RANGE:
                     continue
@@ -247,7 +274,7 @@ class DragonSchool:
         target = self.keepers[self.cue].target if self.cue is not None else None
         progress = max(0, (self.elapsed - 0.65) / (DURATION - 0.65))
         for i, dragon in enumerate(self.dragons):
-            if dragon is self.player_dragon and dragon.away:
+            if getattr(dragon, "away", False):
                 continue
             drill = self.cue % len(CUES) if dragon is target else None
             hostile = self.threat and self.threat.dragon is dragon

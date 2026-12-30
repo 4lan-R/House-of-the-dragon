@@ -6,6 +6,7 @@ from game.entities.resident import nearby_merchant
 from game.systems.horseback import nearest
 from game.world import (
     dragon_pit,
+    dragonstone,
     forest_trail,
     kings_landing,
     lower_ward,
@@ -60,6 +61,17 @@ def update_location(game, position):
         return
     city = game.level.district
     facing = cos(radians(game.view.yaw))
+    if city and dragonstone.elevation(position.x, position.z) is not None:
+        game.hud.label.text = dragonstone.NAME.upper()
+        school = game.level.school
+        elder = school.elder
+        if school.threat and school.threat.dragon is elder:
+            game.hud.location("VEGAAR   /   HOSTILE")
+        elif elder.hp and not elder.away and (position - elder.position).length() <= 8:
+            game.hud.location("VEGAAR   /   SLEEPING")
+        else:
+            game.hud.location(None)
+        return
     if city and nearby_merchant(position, game.level.collisions.residents):
         game.hud.location("TRAVELLING MERCHANT   /   E   REFILL ARROWS")
         return

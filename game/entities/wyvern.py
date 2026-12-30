@@ -9,7 +9,15 @@ from ursina import Entity, Mesh, Vec3
 
 from game.entities.character.defeat import ease
 from game.entities.character.mesh import voxel_mesh
-from game.entities.wyvern_style import BLACK, GARNET, GOLD, SCARLET, horns
+from game.entities.wyvern_style import (
+    BLACK,
+    GARNET,
+    GOLD,
+    SCARLET,
+    SHEEPSTEELER,
+    VEGAAR,
+    horns,
+)
 
 
 def part(parent, draw, position=(0, 0, 0)):
@@ -41,10 +49,111 @@ def saddle(b):
         b(0, 2.11, side * 0.95, 2.1, 0.33, 0.25, "62382b")
 
 
+def dewlap(b, style):
+    # Overlapping pleats beneath the jaw move with the neck when it bows.
+    for j in range(10):
+        t = j / 9
+        drop = 0.52 + 1.72 * sin(pi * t)
+        width = 1.65 - 0.65 * t
+        y = 1.65 * t - 0.15
+        z = 0.7 + 2.34 * t
+        b(0, y - drop / 2, z, width, drop + 0.25, 0.36, style.belly)
+        b(0, y - drop, z, width + 0.08, 0.24, 0.33, style.ridge if j % 2 else "8c8153")
+        for side in (-1, 1):
+            b(
+                side * width / 2,
+                y - drop * 0.48,
+                z,
+                0.12,
+                drop,
+                0.19,
+                style.scales if j % 2 else style.ridge,
+            )
+
+
+def neck_ropes(b):
+    """Lengths of old hemp draped over the shoulders, with two long climbing lines."""
+    rng = Random(481)
+    for side in (-1, 1):
+        for k, length in enumerate((1.6, 2.65, 3.68, 2.1, 3.2, 1.32, 2.45, 0.94)):
+            # Each line runs down from the neck, over the scales, then hangs free.
+            x = 1.07 + k * 0.183
+            z = 3.35 - abs(k - 2) * 0.15 - max(0, k - 4) * 0.29
+            width = 0.102 if k == 2 else rng.uniform(0.044, 0.079)
+            tint = rng.choice(("917a55", "6d6046", "a38b60", "78674e", "806f50"))
+            if k != 2:
+                length += rng.uniform(-0.42, 0.34)
+            for j in range(22):
+                t = j / 21
+                a = 0.73 + (x - 0.73) * t
+                c = 1.56 + (z - 1.56) * t
+                y = 1.62 - 0.32 * t * t + 0.05 * sin(6 * t + k)
+                b(side * a, y, c, 0.11, 0.09, 0.115, tint)
+            phase = rng.uniform(0, 6)
+            count = int(length / 0.085)
+            for j in range(count + 1):
+                t = j / count
+                a = x + 0.09 * sin(t * 5 + phase) * t
+                c = z + 0.11 * sin(t * 7 + phase) * t
+                y = 1.3 - length * t
+                b(
+                    side * a,
+                    y,
+                    c,
+                    width,
+                    0.105,
+                    width,
+                    tint if rng.random() > 0.16 else "ac9973",
+                )
+                if (k == 2 and j % 7 == 3) or rng.random() < 0.045:
+                    b(side * a, y, c, width * 1.7, 0.12, width * 1.65, "60523c")
+                    b(side * a, y + 0.04, c, width * 1.82, 0.04, width * 1.8, "96805c")
+            for strand in (-1, 0, 1):
+                for n in range(rng.randint(2, 6)):
+                    b(
+                        side * a + strand * n * 0.025,
+                        y - n * 0.055,
+                        c + 0.014 * n,
+                        0.032,
+                        0.068,
+                        0.035,
+                        "b09b72" if strand else "736349",
+                    )
+
+
 def torso(b, style):
     b(0, 0, 0, 3.15, 2.48, 4.8, style.hide)
     b(0, 0.94, 0, 2.54, 1.18, 4.4, style.scales)
     b(0, -0.78, 0.34, 2.57, 1.25, 4, style.belly)
+    if style is VEGAAR:
+        # The old dragon carries its weight low, tapering at both shoulders and hips.
+        for j in range(-5, 6):
+            z = j * 0.48
+            w = 4.85 - 0.066 * j * j
+            b(0, -0.54, z, w, 2.54 - 0.033 * j * j, 0.48, style.hide)
+            b(0, -1.62, z, w - 0.48, 1.24 - 0.03 * j * j, 0.48, style.belly)
+            b(0, 0.63, z, w - 0.59, 1.62 - 0.032 * j * j, 0.48, style.scales)
+            for side in (-1, 1):
+                for row in range(3):
+                    b(
+                        side * (w / 2 - 0.11 * row),
+                        -0.76 + row * 0.58,
+                        z,
+                        0.31,
+                        0.44,
+                        0.42,
+                        style.ridge if (j + row * side) % 4 == 0 else style.scales,
+                    )
+                b(
+                    side * (w / 2 - 0.48),
+                    1.24 - 0.014 * j * j,
+                    z,
+                    0.45,
+                    0.35,
+                    0.39,
+                    style.ridge,
+                )
+        return
     for i in range(7):
         if style is SCARLET:
             spine(b, 1.48, -2.1 + i * 0.65, 1.9 - 0.18 * abs(3 - i), style)
@@ -62,8 +171,54 @@ def eyes(b, style):
         b(s * 1.09, 0.02, 0.64, 0.08, 0.26, 0.56, style.side_eye)
 
 
+def crocodile(b, style, lower=False):
+    # A low, broad snout with matching rows of short teeth.
+    for i in range(9):
+        x = 0
+        z = 0.78 + i * 0.32
+        width = 1.9 - 0.105 * i + (0.34 if i >= 7 else 0)
+        b(
+            x,
+            0 if lower else -0.27,
+            z,
+            width,
+            0.31 if lower else 0.53,
+            0.32,
+            style.belly if lower else style.hide,
+        )
+        if not lower:
+            b(x, 0.015, z, width * 0.8, 0.12, 0.32, style.scales)
+        for s in (-1, 1):
+            if not lower and i % 2 == 0:
+                b(
+                    x + s * width * 0.48,
+                    -0.6,
+                    z,
+                    0.135,
+                    0.19,
+                    0.14,
+                    style.bone,
+                )
+    if not lower:
+        b(0, 0.05, 0, 2.2, 1.29, 1.97, style.hide)
+        for s in (-1, 1):
+            b(s * 0.82, 0.62, 0.54, 0.69, 0.31, 1.1, style.ridge)
+            b(s * 0.43, 0.12, 3.14, 0.31, 0.22, 0.32, "271d16")
+        for i in range(5):
+            b(-1.03, 0.39 - i * 0.17, 0.82 - i * 0.27, 0.24, 0.12, 0.35, "b68668")
+
+
 def skull(b, style):
+    if style is SHEEPSTEELER:
+        crocodile(b, style)
+        return
     horns(b, style)
+    if style is VEGAAR:
+        for side in (-1, 1):
+            for j in range(4):
+                b(side * 1.04, -0.44 + j * 0.19, 0.05, 0.36, 0.13, 1.5, style.ridge)
+        for j in range(5):
+            b(0.16 + j * 0.11, 0.924, 0.62 - j * 0.22, 0.16, 0.035, 0.26, "b0a679")
     b(0, 0, 0, 2.18, 1.46, 1.95, style.hide)
     b(0, 0.44, 0, 1.7, 0.95, 1.84, style.scales)
     b(0, -0.19, 1.22, 1.64, 0.73, 1.56, style.hide)
@@ -150,7 +305,35 @@ class Wing(Entity):
         vertices = [Vec3(*v) for v in mesh.vertices]
         self.triangles = list(mesh.triangles)
         self.colors = list(mesh.colors)
-        for a, b in pairwise(tips):
+        for panel, (a, b) in enumerate(pairwise(tips)):
+            if style is VEGAAR:
+                # A ring of triangles around a ragged opening. Matching wrist weights
+                # keep the holes open during folding, flight and claw strikes.
+                rim = [
+                    wrist,
+                    (wrist + a) / 2,
+                    a,
+                    (a + b) * 0.42 + wrist * 0.16,
+                    b,
+                    (b + wrist) / 2,
+                ]
+                center = (wrist + a + b) / 3
+                n = len(vertices)
+                for k, (point_on_edge, weight) in enumerate(
+                    zip(rim, (1, 0.5, 0, 0.16, 0, 0.5))
+                ):
+                    r = (0.22, 0.46, 0.31, 0.36, 0.26, 0.51)[
+                        (k + panel + self.side) % 6
+                    ]
+                    vertices.extend(
+                        (point_on_edge, center + (point_on_edge - center) * r)
+                    )
+                    weights.extend((weight, (1 - r) / 3 + weight * r))
+                    for tint in (style.membrane[k % 4], style.ridge):
+                        self.colors.append((*[c / 255 for c in bytes.fromhex(tint)], 1))
+                    u, v = n + 2 * k, n + 2 * ((k + 1) % 6)
+                    self.triangles.extend(((u, v, u + 1), (v, v + 1, u + 1)))
+                continue
             n = len(vertices)
             weights.extend([1, 0, 0.16, 0])
             vertices.extend([wrist, a, (a + b) * 0.42 + wrist * 0.16, b])
@@ -216,7 +399,15 @@ class Wyvern(Entity):
         # Keep the contact shadow with the moving body.
         def shadow(b):
             for j in range(-4, 5):
-                b(0, 0.065, j, 6.6 - abs(j) * 0.74, 0.015, 1, "77564f")
+                b(
+                    0,
+                    0.065,
+                    j,
+                    6.6 - abs(j) * 0.74,
+                    0.015,
+                    1,
+                    "29262c" if style is VEGAAR else "77564f",
+                )
 
         self.shadow = part(self, shadow)
         self.chest = part(self, lambda b: torso(b, style), (0, 2.68, 0))
@@ -224,9 +415,13 @@ class Wyvern(Entity):
         if style is BLACK:
             self.saddle = part(self.chest, saddle)
             self.saddle.enabled = False
+        if style is VEGAAR:
+            self.ropes = part(self.chest, neck_ropes)
         long_neck = style is GARNET
 
         def neck(b):
+            if style is VEGAAR:
+                dewlap(b, style)
             if long_neck:
                 for j in range(15):
                     t = j / 14
@@ -268,7 +463,11 @@ class Wyvern(Entity):
         self.eyes = part(self.head, lambda b: eyes(b, style), (0, 0.23, 0))
         self.jaw = part(
             self.head,
-            lambda b: b(0, 0, 0.92, 1.43, 0.32, 1.96, style.scales),
+            lambda b: (
+                crocodile(b, style, True)
+                if style is SHEEPSTEELER
+                else b(0, 0, 0.92, 1.43, 0.32, 1.96, style.scales)
+            ),
             (0, -0.79, 0.02),
         )
         self.wings = [Wing(self, side) for side in (-1, 1)]
@@ -337,11 +536,15 @@ class Wyvern(Entity):
         self.step(0, 0)
         self.idle = "watch"
         self.remaining = self.rng.uniform(1, 7)
-        self.sleep = self.preen = 0
+        self.preen = 0
+        self.sleep = 1 if self.style is VEGAAR else 0
         self.side = self.facing
         self.pose(0, None, 0, 0)
 
     def update_idle(self, dt, called):
+        if self.style is VEGAAR and not called:
+            self.idle = "sleep"
+            self.remaining = 10
         self.remaining -= dt
         if called:
             self.idle = "watch"
@@ -403,6 +606,8 @@ class Wyvern(Entity):
             self.side * ((103 if long_neck else 77) * preen + 17 * peck),
             self.side * 10 * preen,
         )
+        if self.style is VEGAAR:
+            self.eyes.enabled = sleep < 0.8
         self.eyes.scale_y = max(0.025, 1 - ease(sleep * 2))
         self.jaw.rotation_x = (
             (3 + 2 * sin(t * 2)) * alert + flame * 30 + 11 * (preen - peck)

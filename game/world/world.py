@@ -4,8 +4,9 @@ from random import Random
 
 from ursina import Entity, Mesh, destroy
 
+from game.world import kings_landing, ocean
 from game.world.catalog import WORLDS
-from game.world.frontier import ORIGIN, ROCKS, absolute, landscape
+from game.world.frontier import ORIGIN, ROCKS, absolute
 from game.world.layout import TERRAIN_SEED
 
 
@@ -83,12 +84,15 @@ def build(city=None) -> tuple[Entity, list]:
         voxel(vertices, triangles, colors, x, y, z, w, h, d, tint)
 
     spec = WORLDS[city]
-    landscape(city, block)
+    if city is kings_landing:
+        ocean.coast(block)
     spec.floor(block, rng)
     world = Entity(
         model=Mesh(vertices=vertices, triangles=triangles, colors=colors),
         double_sided=True,
     )
+    if city is kings_landing:
+        ocean.Ocean(world)
     obstacles = []
     boxes = []
     vertices, triangles, colors = [], [], []

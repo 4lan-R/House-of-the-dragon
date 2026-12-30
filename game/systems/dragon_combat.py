@@ -6,6 +6,7 @@ from math import ceil, cos, pi, radians, sin
 from ursina import Vec3
 
 from game.core.audio import play
+from game.entities.wyvern_style import VEGAAR_SCALE
 from game.systems.dragon_reactions import Threat, claw_offset, claw_trail
 from game.world.frontier import ROCKS, absolute
 
@@ -26,6 +27,15 @@ STATS = {
     "Karaxes": DragonStats(300, 180, 50, 5, 60),
     "Melys": DragonStats(400, 220, 65, 6, 80),
 }
+
+STATS["Sheepsteeler"] = STATS["Zyrax"]
+STATS["Vegaar"] = DragonStats(
+    health=STATS["Melys"].health * VEGAAR_SCALE,
+    stamina=240,
+    fire_dps=STATS["Melys"].fire_dps * VEGAAR_SCALE,
+    burst=6,
+    claw=STATS["Melys"].claw * VEGAAR_SCALE,
+)
 
 FIRE_COST = 20
 FIRE_REACH = 15
@@ -196,6 +206,7 @@ class DragonCombat:
         else:
             d.slash.y = 0
         if self.swipe <= CLAW_TIME * 0.46 < before:
+            reach = max(CLAW_REACH, 4.5 * d.scale_x)
             origin = d.position + Vec3(0, 0.65, 0)
             for actor in g.combat.actors:
                 if (
@@ -208,11 +219,13 @@ class DragonCombat:
                 distance = (delta.x**2 + delta.z**2) ** 0.5
                 ahead = delta.dot(d.forward.normalized())
                 if flying:
-                    close = 0 <= -delta.y <= CLAW_REACH and distance <= 2.3
+                    close = 0 <= -delta.y <= reach and distance <= max(
+                        2.3, 3 * d.scale_x
+                    )
                 else:
                     close = (
                         abs(delta.y) <= 1.5
-                        and distance <= CLAW_REACH
+                        and distance <= reach
                         and ahead >= 0.35 * distance
                     )
                 if close and g.combat.ai.clear_line(

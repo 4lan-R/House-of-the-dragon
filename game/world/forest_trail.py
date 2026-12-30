@@ -3,7 +3,7 @@
 from math import pi, sin
 from random import Random
 
-from game.world import dragon_pit, lower_ward, north_road
+from game.world import dragon_pit, dragonstone, lower_ward, north_road
 from game.world.layout import LIMIT
 from game.world.regions import ROUTES
 from game.world.terrain import ground
@@ -39,6 +39,8 @@ def surface(city):
     from game.world.frontier import bypass
 
     def sample(x, z):
+        if city and (height := dragonstone.elevation(x, z)) is not None:
+            return height
         if city and bypass(x, z):
             return 0
         if city and north_road.contains(x, z, False):

@@ -10,6 +10,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from game.world import (
     dragon_pit,
+    dragonstone,
     forest_trail,
     kings_landing,
     lower_ward,
@@ -232,6 +233,22 @@ def draw_map():
                 pen.polygon(
                     [(u - r, v + r / 2), (u, v - r), (u + r, v + r / 2)], "#" + tint
                 )
+    # A flight destination with no road connection.
+    a, b = dragonstone.CENTER
+    for (i, j), (height, _) in dragonstone.CELLS.items():
+        tint = "#4e4548" if height < 8 else "#8a7470"
+        area(a + 3 * i, b + 2 * j, 3, 2, tint)
+    u, v = project(a, b)
+    pen.ellipse((u - 10, v - 10, u + 10, v + 10), "#ff762f", "#ffcd81", 2)
+    pen.text(
+        (u, v - 122),
+        dragonstone.NAME.upper(),
+        font=font(27),
+        anchor="mm",
+        fill="#fff7df",
+        stroke_width=5,
+        stroke_fill="#10202b",
+    )
     for x in dragon_pit.CENTERS:
         u, v = project(x, 0)
         pen.ellipse((u - 39, v - 39, u + 39, v + 39), "#584743", "#8b746b", 3)

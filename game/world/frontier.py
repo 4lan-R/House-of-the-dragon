@@ -248,8 +248,3 @@ def ridges():
 
 
 ROCKS = tuple(ridges())
-
-
-def landscape(region, b):
-    if region is kings_landing:
-        b(0, -9, 0, 780, 1, 820, "305564")

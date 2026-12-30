@@ -633,14 +633,16 @@ def run(app, game: Game) -> None:
         "Zyrax",
         "Karaxes",
         "Melys",
+        "Vegaar",
     ]
     assert all(d.style.label in school.status(d) for d in school.dragons)
     black, gold = school.dragons[:2]
     assert school.player_dragon is black and "YOUR DRAGON" in school.status(black)
-    assert len({d.style.hide for d in school.dragons}) == 5
-    assert len({d.style.horns for d in school.dragons}) == 5
+    assert len({d.style.hide for d in school.dragons}) == 6
+    assert len({d.style.horns for d in school.dragons}) == 6
     assert gold.style.horns == "crown" and gold.style.wingspan > black.style.wingspan
-    amber, garnet, scarlet = school.dragons[2:]
+    amber, garnet, scarlet, elder = school.dragons[2:]
+    assert elder.scale_x == 2 * scarlet.scale_x and elder.sleep == 1
     assert amber.scale_x < garnet.scale_x < scarlet.scale_x
     assert len(garnet.tail) > len(amber.tail) and garnet.head.z > amber.head.z
     assert all(k.target is scarlet for k in school.keepers[-3:])

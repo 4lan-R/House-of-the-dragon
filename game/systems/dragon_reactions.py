@@ -5,13 +5,16 @@ from math import atan2, cos, degrees, hypot, pi, sin
 from ursina import Mesh, Vec3
 
 from game.entities.character.defeat import ease
-from game.entities.wyvern_style import GARNET
+from game.entities.wyvern_style import GARNET, SHEEPSTEELER
 from game.systems.collision import update_hitbox
 
 
 def turn(actor, heading, dt):
     error = (heading - actor.rotation_y + 180) % 360 - 180
-    actor.rotation_y += max(-250 * dt, min(250 * dt, error))
+    limit = 250 * dt
+    if hasattr(actor, "handling"):
+        limit *= actor.handling.turn
+    actor.rotation_y += max(-limit, min(limit, error))
 
 
 def move(actor, goal, speed, dt, body, clearance):
@@ -33,6 +36,8 @@ def update_bounds(dragon):
     x, y, z = dragon.position
     s = dragon.scale_x
     head = dragon.head.world_position
+    if dragon.style is SHEEPSTEELER:
+        head += dragon.head.forward.normalized() * 1.4 * s
     r = 3.3 * s
     dragon.boxes = [
         ((x - r, x + r), (y, y + 4.2 * s), (z - r, z + r)),
@@ -340,7 +345,9 @@ class Threat:
         d = self.dragon
         return (
             d.head.world_position
-            + d.head.forward.normalized() * 1.7 * d.scale_x
+            + d.head.forward.normalized()
+            * (3.3 if d.style is SHEEPSTEELER else 1.7)
+            * d.scale_x
             - d.head.up.normalized() * 0.56 * d.scale_x
         )
 

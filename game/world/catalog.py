@@ -6,6 +6,7 @@ from functools import partial
 
 from game.world import (
     dragon_pit,
+    dragonstone,
     forest_trail,
     kings_landing,
     lower_ward,
@@ -55,6 +56,7 @@ def city_floor(b, rng):
     forest_trail.floor(b, kings_landing)
     north_road.floor(b, False)
     wilderness.terrain(b)
+    dragonstone.terrain(b)
     causeways(b)
 
 

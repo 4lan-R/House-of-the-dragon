@@ -4,6 +4,19 @@ from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
+class Handling:
+    speed: float
+    turn: float
+    lift: float
+
+    @classmethod
+    def for_size(cls, size, baseline):
+        # Sublinear scaling keeps the largest dragons useful for long flights.
+        ratio = baseline / round(size, 5)
+        return cls(ratio**0.30, ratio**0.42, ratio**0.38)
+
+
+@dataclass(frozen=True)
 class WyvernStyle:
     label: str
     hide: str
@@ -84,6 +97,33 @@ SCARLET = WyvernStyle(
     "7dc9ff",
     ("401629", "f76c3c", "af2632", "6e1424"),
     "blade",
+)
+SHEEPSTEELER = WyvernStyle(
+    "Sheepsteeler",
+    "505055",
+    "858584",
+    "805c44",
+    "987458",
+    "e6cd9c",
+    "ffa92d",
+    "ffda69",
+    "d59d36",
+    ("3d3938", "967054", "724932", "514e50"),
+    "none",
+)
+VEGAAR_SCALE = 2
+VEGAAR = WyvernStyle(
+    "Vegaar",
+    "505535",
+    "71764a",
+    "89875b",
+    "a69a69",
+    "c5b98c",
+    "ce8b29",
+    "f1ce7d",
+    "9a712e",
+    ("393923", "8c804f", "645e39", "53492f"),
+    "none",
 )
 STYLES = ((BLACK, GOLD), (AMBER, GARNET), (SCARLET,))
 

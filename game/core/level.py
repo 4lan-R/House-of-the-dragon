@@ -14,8 +14,9 @@ from game.systems.court import Court, RegionalCourt
 from game.systems.dragon_school import DragonSchool
 from game.systems.horseback import stock
 from game.systems.waves import Encounter, RegionalEncounter
+from game.systems.wild_dragon import DenDragon
 from game.ui.enemy_health import EnemyHealth
-from game.world import kings_landing, winter_village, winterfell
+from game.world import eyrie, kings_landing, winter_village, winterfell
 from game.world.catalog import WORLDS
 from game.world.frontier import MASTERS, yard
 from game.world.gate import Gate
@@ -99,7 +100,12 @@ class Level:
         self.school = (
             DragonSchool(self.world, obstacles) if district is kings_landing else None
         )
+        self.wild = None
+        if getattr(district, "castle", None) is eyrie:
+            x, z = district.xy(*eyrie.CAVE_ROOST)
+            self.wild = DenDragon(self.world, (x, 0, z), obstacles)
         self.collisions = CollisionWorld(obstacles, surface=surface, limit=limit)
+        self.collisions.wild = self.wild
         self.collisions.scenery = self.scenery
         self.horses = list(stock(self)) if district else []
         if self.court:
@@ -151,6 +157,8 @@ class Level:
         self.bars = [EnemyHealth(n) for n in actors]
         if self.school:
             self.bars.extend(EnemyHealth(d, dragon=True) for d in self.school.dragons)
+        if self.wild:
+            self.bars.append(EnemyHealth(self.wild.dragon, dragon=True))
         for bar in self.bars:
             bar.anchor.parent = self.world
         self.obstacles.extend((n, n.hitbox) for n in actors)

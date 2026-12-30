@@ -1,6 +1,7 @@
 """A marble citadel high above a cloud bank."""
 
 from dataclasses import replace
+from random import Random
 
 from game.entities.character.roster import LORD_BUILDS, LORDS
 from game.entities.character.style import PEOPLE
@@ -62,7 +63,12 @@ FAMILY = (
 )
 
 
+CAVE_ROOST = (0, 67)
+
+
 def location(u, v):
+    if 52 <= v <= 82 and abs(u) <= 16:
+        return "SHEEPSTEELER'S DEN" if v >= 61 else "EAST CRAG   /   CAVE AHEAD"
     if 8 < v < 17.5 and abs(u) < 6:
         return "FALCON HALL   /   HOUSE VALE"
     if -33 < v < -13 and abs(u) > 6:
@@ -74,6 +80,20 @@ def location(u, v):
 
 
 def landscape(b, rng):
+    stone = Random(711)
+    for u in range(-15, 16, 2):
+        for v in range(53, 82, 2):
+            palette = (
+                ("5c5050", "534948", "675954")
+                if v >= 61
+                else ("92919b", "878795", "a8a7ad")
+            )
+            b(u, 0.012, v, 2, 0.013, 2, stone.choice(palette))
+    for side in (-1, 1):
+        for i in range(6):
+            b(side * (16 + i * 0.72), -9, 68, 1.5, 8 - i * 1.2, 29 - i * 3, "676576")
+    for i in range(6):
+        b(0, -9, 52 - i * 0.82, 31 - 3 * i, 8.95 - i * 1.44, 1.7, "757587")
     # Cloud banks sit above the shared ocean and below the walkable spans.
     for _ in range(95):
         u, v = rng.uniform(-44, 44), rng.uniform(-44, 36)
@@ -280,7 +300,79 @@ def falcon_hall(b, finish):
     finish("falcon_hall")
 
 
+def den(b, finish):
+    """A sheltered chamber cut into the western face of the eastern crag."""
+    rng = Random(613)
+    rock = ("494752", "57515a", "665f62", "43414c")
+    for side in (-1, 1):
+        for j in range(10):
+            v = 63 + 2 * j
+            inside = rng.uniform(5, 7)
+            outer = rng.uniform(13, 16)
+            height = rng.uniform(8, 13)
+            b(
+                side * (inside + outer) / 2,
+                0,
+                v,
+                outer - inside,
+                height,
+                2,
+                rng.choice(rock),
+            )
+            b(
+                side * (inside + 1),
+                0,
+                v - 0.35,
+                3,
+                rng.uniform(1, 4),
+                2,
+                rng.choice(rock),
+            )
+            b(side * (outer - 0.9), height, v, 2, 0.28, 2, ICE)
+        for j in range(5):
+            b(
+                side * (12 + j * 0.65),
+                0,
+                61 - j * 1.8,
+                3,
+                7 - j * 1.4,
+                2,
+                rng.choice(rock),
+            )
+        finish("cliff")
+    b(0, 0, 78, 16, 11, 7.8, "34323c")
+    finish("cliff")
+    for i in range(7):
+        b(
+            0,
+            7 + i * 2,
+            71 + i * 0.45,
+            26 - i * 3,
+            2,
+            20 - i * 2,
+            WHITE if i >= 5 else rng.choice(rock),
+        )
+    for i in range(-6, 7):
+        h = 0.45 + abs(i) * 0.36 + rng.uniform(0, 0.7)
+        b(i, 7 - h, 61.4, 1, h, 2.2, rng.choice(rock))
+    finish("overhang")
+    for side in (-1, 1):
+        for j in range(3):
+            for i in range(4):
+                b(
+                    side * (4 + j * 0.34),
+                    i * 0.44,
+                    62 + j * 0.4,
+                    0.72 - 0.14 * i,
+                    0.44,
+                    0.72 - 0.14 * i,
+                    rock[j],
+                )
+        finish("stone")
+
+
 def build(b, finish):
+    den(b, finish)
     cliff_village(b, finish)
     falcon_hall(b, finish)
     for s in (-1, 1):

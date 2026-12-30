@@ -20,7 +20,7 @@ class Defeat:
         self.body = body
         self.elapsed = 0
         self.start = Vec3(body.position)
-        self.floor = world.clearance(body.x, body.z, body.y)[0]
+        self.floor = max(-8, world.clearance(body.x, body.z, body.y)[0])
         self.drop = sqrt(2 * max(0, body.y - self.floor) / GRAVITY)
         self.yaw = body.rotation_y
         self.turn = self.clear_side(world)

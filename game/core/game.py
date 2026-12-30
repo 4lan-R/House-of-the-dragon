@@ -213,6 +213,8 @@ class Game(Entity):
         self.hud.wave.text = ""
         self.hud.reset_dialogue()
         self.player.reset()
+        if self.level.wild:
+            self.level.wild.reset()
         if self.level.school:
             self.level.school.reset()
             self.level.gate.set_height(0)
@@ -309,6 +311,32 @@ class Game(Entity):
             return
         self.tick(read_controls(), time.dt)
 
+    def defeat_player(self, dt):
+        body = self.player.body
+        if body.mount:
+            body.mount.enabled = False
+        threat = self.level.school.threat if self.level.school else None
+        if threat and threat.hit and threat.kind == "bite":
+            fall = DragonDefeat(
+                body, self.weapons, self.player.collisions, threat.dragon
+            )
+        else:
+            fall = Defeat(body, self.weapons, self.player.collisions)
+        self.combat.damage.falls[body] = fall
+        self.hud.reticle.enabled = False
+        self.hud.training.enabled = False
+        for effect in (
+            *self.weapons.motion.trail,
+            *self.weapons.arrows,
+            *self.combat.arrows,
+            self.weapons.bolt,
+        ):
+            effect.enabled = False
+        self.view.aiming = False
+        self.view.follow(body.position, dt)
+        for bar in self.health_bars:
+            bar.anchor.enabled = False
+
     def tick(self, controls: Controls, dt: float) -> None:
         if self.menu.page:
             return
@@ -332,6 +360,14 @@ class Game(Entity):
                 ):
                     if dragon is not self.ride.dragon and dragon.hp:
                         dragon.pose(self.ride.time + i * 1.7, None, 0, dt)
+            if self.level.wild:
+                self.level.wild.tick(dt, self.player, self.combat.damage)
+                self.hud.vitals(self.player.health, self.player.stamina)
+                if not self.player.health:
+                    self.ride.attacks.stop()
+                    self.ride.active = False
+                    self.defeat_player(dt)
+                    return
             self.ride.tick(self, controls, dt, elapsed)
             self.combat.damage.tick(dt)
             self.combat.damage.effects(dt)
@@ -372,6 +408,8 @@ class Game(Entity):
                 or self.level.school.rages
             ):
                 self.level.school.tick(dt, self.player, self.combat.damage)
+        if self.level.wild:
+            self.level.wild.tick(dt, self.player, self.combat.damage)
         for resident in self.player.collisions.residents:
             resident.walk(self.player.body, dt)
         self.weapons.tick(dt, self.heading())
@@ -402,30 +440,7 @@ class Game(Entity):
         self.hud.vitals(self.player.health, self.player.stamina)
         self.update_mount_health()
         if not self.player.health:
-            body = self.player.body
-            if body.mount:
-                body.mount.enabled = False
-            threat = self.level.school.threat if self.level.school else None
-            if threat and threat.hit and threat.kind == "bite":
-                fall = DragonDefeat(
-                    body, self.weapons, self.player.collisions, threat.dragon
-                )
-            else:
-                fall = Defeat(body, self.weapons, self.player.collisions)
-            self.combat.damage.falls[body] = fall
-            self.hud.reticle.enabled = False
-            self.hud.training.enabled = False
-            for effect in (
-                *self.weapons.motion.trail,
-                *self.weapons.arrows,
-                *self.combat.arrows,
-                self.weapons.bolt,
-            ):
-                effect.enabled = False
-            self.view.aiming = False
-            self.view.follow(body.position, dt)
-            for bar in self.health_bars:
-                bar.anchor.enabled = False
+            self.defeat_player(dt)
             return
         position = self.player.body.position
         if self.target is not None:

@@ -1,4 +1,4 @@
-"""Valerion owns movement while the hero is in the saddle."""
+"""The mounted dragon owns movement while the hero is in the saddle."""
 
 from math import cos, floor, radians, sin
 
@@ -8,7 +8,7 @@ from game.systems.dragon_combat import DragonCombat
 from game.systems.dragon_reactions import turn, update_bounds
 from game.systems.projectiles import clear_arrows
 from game.ui.location import update_location
-from game.world import dragon_pit, kings_landing, lower_ward
+from game.world import dragon_pit, dragonstone, kings_landing, lower_ward
 from game.world.frontier import BOUNDS, ROCKS, absolute
 
 
@@ -103,6 +103,7 @@ class Riding:
         if (
             self.level is not g.level
             or (body.position - d.position).length() > 3.65
+            or (school and school.provoked is d)
             or not d.hp
             or g.combat.encounter.active
             or (school and (school.cue is not None or school.threat or school.rages))
@@ -138,6 +139,7 @@ class Riding:
     def exit_point(self):
         d = self.dragon
         world = self.level.collisions
+        radius = 2.55
         for offset in (
             90,
             -90,
@@ -150,7 +152,7 @@ class Riding:
             *(axis - d.rotation_y for axis in (0, 90, 180, 270)),
         ):
             angle = radians(d.rotation_y + offset)
-            x, z = d.x + 2.55 * sin(angle), d.z + 2.55 * cos(angle)
+            x, z = d.x + radius * sin(angle), d.z + radius * cos(angle)
             support, _ = world.clearance(x, z, d.y)
             if abs(support - d.y) < 0.95 and world.walkable(x, z, support, ignore=d):
                 return Vec3(x, support, z)
@@ -190,18 +192,48 @@ class Riding:
                 ):
                     return Vec3(u, y, v)
 
-    def landing_height(self):
+    def landing_height(self, offset_x=0, offset_z=0):
         d = self.dragon
         world = self.level.collisions
-        y = world.ground(d.x, d.z)
-        if y is None or obstacle_top(world, d.x, d.z) > y + 0.01:
+        a, b = d.x + offset_x, d.z + offset_z
+        y = world.ground(a, b)
+        if y is None or obstacle_top(world, a, b) > y + 0.01:
             return None
         for dx in (-1.3, 0, 1.3):
             for dz in (-1.3, 0, 1.3):
-                x, z = d.x + dx, d.z + dz
+                x, z = a + dx, b + dz
                 if world.ground(x, z) != y or not world.walkable(x, z, y, ignore=d):
                     return None
         return y
+
+    def ground_landing(self):
+        d = self.dragon
+        y = self.landing_height()
+        if y is not None:
+            return Vec3(d.x, y, d.z)
+        # Ease away from a lip without pulling the rider onto a different tier.
+        height = (
+            dragonstone.elevation(d.x, d.z)
+            if self.level.district is kings_landing
+            else None
+        )
+        if height is None:
+            return None
+        for radius in (1, 2):
+            for i, j in (
+                (1, 0),
+                (-1, 0),
+                (0, 1),
+                (0, -1),
+                (1, 1),
+                (-1, 1),
+                (1, -1),
+                (-1, -1),
+            ):
+                dx, dz = radius * i, radius * j
+                if self.landing_height(dx, dz) == height:
+                    return Vec3(d.x + dx, height, d.z + dz)
+        return None
 
     def input(self, g, key):
         d = self.dragon
@@ -219,9 +251,7 @@ class Riding:
         elif key == "f" and self.phase == "air":
             self.destination = self.rooftop()
             if self.destination is None:
-                y = self.landing_height()
-                if y is not None:
-                    self.destination = Vec3(d.x, y, d.z)
+                self.destination = self.ground_landing()
             if self.destination is None:
                 self.warning = 1.5
                 return
@@ -268,11 +298,11 @@ class Riding:
         d = self.dragon
         if self.level.gate:
             self.level.gate.tick(d, dt)
-        g.view.yaw = (g.view.yaw + c.right * 100 * dt) % 360
+        g.view.yaw = (g.view.yaw + c.right * 100 * d.handling.turn * dt) % 360
         if c.forward or c.right or self.attacks.firing:
             turn(d, g.view.yaw, dt * 0.65)
-        target = c.forward * (2.2 if c.forward < 0 else 4)
-        self.speed = approach(self.speed, target, dt * 14)
+        target = c.forward * d.handling.speed * (2.2 if c.forward < 0 else 4)
+        self.speed = approach(self.speed, target, dt * 14 * d.handling.speed)
         distance = self.speed * dt
         if not distance:
             return
@@ -285,18 +315,26 @@ class Riding:
 
     def fly(self, g, c, dt):
         d = self.dragon
-        g.view.yaw += c.right * 92 * dt
+        g.view.yaw += c.right * 92 * d.handling.turn * dt
         error = (g.view.yaw - d.rotation_y + 180) % 360 - 180
         turn(d, g.view.yaw, dt * 0.55)
         self.bank = approach(
-            self.bank, max(-24, min(24, error * 1.6 + c.right * 17)), 95 * dt
+            self.bank,
+            max(-24, min(24, error * 1.6 + c.right * 17)),
+            95 * dt * d.handling.turn,
         )
         boost = self.boosting
-        target = (27 if boost else 15) if c.forward > 0 else 0
-        self.speed = approach(self.speed, target, dt * (42 if c.forward < 0 else 18))
+        target = d.handling.speed * (27 if boost else 15) if c.forward > 0 else 0
+        self.speed = approach(
+            self.speed, target, dt * d.handling.speed * (42 if c.forward < 0 else 18)
+        )
         low = flight_floor(self.level, d.x, d.z) + 2
         d.y = max(
-            low, min(self.ceiling, d.y + dt * 9 * (int(c.ascend) - int(c.descend)))
+            low,
+            min(
+                self.ceiling,
+                d.y + dt * 9 * d.handling.speed * (int(c.ascend) - int(c.descend)),
+            ),
         )
         angle = radians(d.rotation_y)
         x, z = d.x + self.speed * dt * sin(angle), d.z + self.speed * dt * cos(angle)
@@ -329,8 +367,8 @@ class Riding:
             and not self.tired
         )
         self.attacks.recover(self, dt, self.boosting)
-        if self.attacks.firing:
-            # Carry turns beyond the neck's reach into the body on this same frame.
+        if self.attacks.firing and d.handling.turn >= 1:
+            # Only light dragons can immediately follow a wide change in aim.
             delta = (g.view.yaw - d.rotation_y + 180) % 360 - 180
             d.rotation_y += delta - max(-55, min(55, delta))
         if self.phase == "air":
@@ -345,8 +383,9 @@ class Riding:
                 d.x = approach(d.x, self.destination.x, 6 * dt)
                 d.z = approach(d.z, self.destination.z, 6 * dt)
             elif self.phase in ("launch", "landing"):
+                lift = d.handling.lift if self.phase == "launch" else 1
                 d.y = approach(
-                    d.y, self.target, dt * min(10, 3 + abs(d.y - self.target))
+                    d.y, self.target, dt * lift * min(10, 3 + abs(d.y - self.target))
                 )
                 if abs(d.y - self.target) < 0.001:
                     self.phase = "air" if self.phase == "launch" else "perched"
@@ -364,7 +403,11 @@ class Riding:
         elif self.phase == "launch":
             height = d.y - self.launch_floor
         self.spread = approach(self.spread, min(1, max(0, height * 0.6)), dt * 3)
-        beat = 0.14 if self.speed > 12 and not c.ascend and not c.running else 1
+        beat = (
+            0.14
+            if self.speed > 12 * d.handling.speed and not c.ascend and not c.running
+            else 1
+        )
         d.pose(self.time, -1, 0, dt, flight=self.spread)
         d.flying_pose(self.time, self.spread, beat, self.bank)
         if self.phase == "perched":
@@ -415,6 +458,8 @@ class Riding:
                     else kings_landing
                 )
             )
+            if dragonstone.elevation(d.x, d.z) is not None:
+                region = dragonstone
             if g.hud.label.text != region.NAME.upper():
                 g.hud.label.text = region.NAME.upper()
         if self.phase == "air" and not self.warning:

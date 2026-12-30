@@ -33,6 +33,7 @@ class CollisionWorld:
         self.cells = {}
         self.moving = []
         self.school = None
+        self.wild = None
         for item, _ in obstacles:
             if getattr(item, "mobile_obstacle", False):
                 self.moving.append(item)
