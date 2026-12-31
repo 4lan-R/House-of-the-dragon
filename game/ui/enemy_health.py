@@ -9,6 +9,10 @@ def update_bars(bars, dt):
     """Keep closer bars by their owner's head and lift overlapping ones."""
     visible = []
     for bar in bars:
+        if getattr(bar.npc, "dormant", False):
+            if bar.anchor.enabled:
+                bar.anchor.enabled = False
+            continue
         bar.sync(dt)
         if bar.anchor.enabled:
             pos = bar.anchor.get_position(camera)

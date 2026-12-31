@@ -15,6 +15,13 @@ class Appearance:
     outfit: Literal[
         "dragon_dress",
         "army_uniform",
+        "wall_watch",
+        "tully",
+        "strong",
+        "tyrell",
+        "hightower",
+        "martell",
+        "greyjoy",
         "northern_guard",
         "storm_guard",
         "tide_guard",

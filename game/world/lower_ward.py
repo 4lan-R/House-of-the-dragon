@@ -34,6 +34,7 @@ def paving(b):
             for x, z in ((side * 102, i), (i, side * 102)):
                 if (
                     bypass(x, z, 12)
+                    or (z == 102 and x < -55)
                     or abs(i) < 21
                     or (x == 102 and abs(abs(z) - 78) < 14)
                 ):

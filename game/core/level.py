@@ -5,18 +5,21 @@ from ursina import Entity
 from game.camera.third_person import ThirdPersonCamera
 from game.entities.character.motion import Motion
 from game.entities.guards import Guard, castle_guard, guard_style
+from game.entities.northern_people import northern_people
 from game.entities.resident import Resident, residents
+from game.entities.river_houses import household
 from game.entities.trainer import MainTrainer
 from game.systems.city_watch import CityWatch, city_guards
 from game.systems.collision import CollisionWorld
 from game.systems.combat import Combat
 from game.systems.court import Court, RegionalCourt
 from game.systems.dragon_school import DragonSchool
+from game.systems.garrisons import muster
 from game.systems.horseback import stock
 from game.systems.waves import Encounter, RegionalEncounter
 from game.systems.wild_dragon import DenDragon
 from game.ui.enemy_health import EnemyHealth
-from game.world import eyrie, kings_landing, winter_village, winterfell
+from game.world import eyrie, kings_landing, northlands, winter_village, winterfell
 from game.world.catalog import WORLDS
 from game.world.frontier import MASTERS, yard
 from game.world.gate import Gate
@@ -47,20 +50,6 @@ class Level:
         self.gate = None
         if district is kings_landing:
             self.guards = city_guards(self.world)
-        elif self.region:
-            self.guards = [
-                Guard(
-                    self.scenery,
-                    i,
-                    x,
-                    z,
-                    district.ground,
-                    outfit=district.UNIFORM,
-                    city=district.NAME,
-                    knight=i in (0, len(district.GUARD_POSTS) // 2),
-                )
-                for i, (x, z) in enumerate(district.GUARD_POSTS)
-            ]
         elif district is None:
             self.guards = castle_guard(self.world)
         self.trainer = None if district else MainTrainer(self.world)
@@ -114,16 +103,22 @@ class Level:
             self.collisions.school = self.school
             self.gate = Gate(self.collisions.gate, district.GATE_SIGN, district.LIMIT)
             self.collisions.residents = residents(self.world)
+            self.collisions.residents.extend(household(self.world))
         elif district is winterfell:
             self.collisions.residents = [
                 Resident(self.scenery, i, x, z)
-                for i, (x, z) in enumerate(winter_village.RESIDENTS)
+                for i, (x, z) in enumerate(
+                    winter_village.RESIDENTS + northlands.RESIDENTS
+                )
             ]
+            self.collisions.residents.extend(northern_people(self.scenery))
         elif self.region and hasattr(district.castle, "RESIDENTS"):
             self.collisions.residents = [
                 Resident(self.scenery, i, *district.xy(u, v))
                 for i, (u, v) in enumerate(district.castle.RESIDENTS)
             ]
+        if district:
+            self.guards.extend(muster(self))
         obstacles.extend((n, n.hitbox) for n in self.collisions.residents)
         self.collisions.actors = (
             self.guards

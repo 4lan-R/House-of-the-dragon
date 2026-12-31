@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from functools import partial
 
 from game.world import forest_trail, kings_landing, north_road, winterfell
-from game.world.realms import CENTER, HANDOFF, ROAD_HALF
+from game.world.realms import BRIDGE_START, CENTER, HANDOFF, ROAD_HALF
 from game.world.regions import ROUTES
 
 
@@ -19,12 +19,12 @@ class Exit:
 
 def outbound(route, x, z):
     u, d = route.local(x, z - route.shift)
-    return abs(u) <= ROAD_HALF and HANDOFF < d <= 139
+    return abs(u) <= ROAD_HALF and HANDOFF < d <= CENTER - 35
 
 
 def inbound(route, x, z):
     u, v = route.local(x, z)
-    return abs(u) <= ROAD_HALF and 90 <= v + CENTER < HANDOFF - 3
+    return abs(u) <= ROAD_HALF and BRIDGE_START <= v + CENTER < HANDOFF - 3
 
 
 def connections():

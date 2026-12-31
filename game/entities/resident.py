@@ -13,8 +13,10 @@ from game.systems.collision import update_hitbox
 
 
 class Resident(Character):
-    def __init__(self, parent, i, x, z):
-        style = replace(guard_style(i), outfit=("sage", "linen", "ochre")[i % 3])
+    def __init__(self, parent, i, x, z, *, style=None):
+        style = style or replace(
+            guard_style(i), outfit=("sage", "linen", "ochre")[i % 3]
+        )
         super().__init__(style, parent=parent, position=(x, 0, z))
         self.opacity = 1
         self.home_z = z
@@ -24,7 +26,9 @@ class Resident(Character):
 
     def walk(self, hero, dt):
         z = self.z + self.direction * dt * 0.83
-        if abs(z - self.home_z) > 1.8 or hypot(self.x - hero.x, z - hero.z) < 1.05:
+        if abs(z - self.home_z) > 1.8 or hypot(self.x - hero.x, z - hero.z) < getattr(
+            self, "personal_space", 1.05
+        ):
             self.direction *= -1
             return
         self.z = z

@@ -4,7 +4,8 @@ from itertools import pairwise
 from math import hypot
 from random import Random
 
-from game.world import forest_trail, kings_landing, north_road, winterfell
+from game.world import far_north, forest_trail, kings_landing, north_road, winterfell
+from game.world.realms import HANDOFF
 from game.world.regions import REGIONS, ROUTES
 
 ORIGIN = {
@@ -13,7 +14,7 @@ ORIGIN = {
     winterfell: (-north_road.WEST, north_road.OFFSET),
     **{r: r.origin for r in ROUTES},
 }
-BOUNDS = (-238, -224, 264, 284)
+BOUNDS = (-480, -480, 490, north_road.OFFSET + far_north.END + 10)
 # The outer causeways meet the castle bridges before their level boundaries.
 BYPASSES = (
     (
@@ -155,13 +156,13 @@ def absolute(region, x, z):
 
 def sector(x, z):
     # The road to Winterfell turns north well south of the castle.
-    if -182 <= x < -40 and 104 <= z <= 284:
+    if -north_road.WEST - 156 <= x < -40 and 104 <= z <= BOUNDS[3]:
         return winterfell
     if abs(x) <= 36 and z > forest_trail.SOUTH + forest_trail.LENGTH / 2:
         return None
     for r in ROUTES:
         u, v = r.local(x, z - r.shift)
-        if abs(u) <= 48 and v > 116:
+        if abs(u) <= 48 and v > HANDOFF:
             return r
     return kings_landing
 
@@ -212,16 +213,21 @@ def arena_floor(region, b):
 
 # center, relief, width, taper, rock, upper stone, summit
 RANGES = (
-    (-203, 190, 30, 16, 0.9, "455569", "8699ac", "effaff"),
-    (-198, 37, 24, 18, 0.38, "873e2c", "bb6239", "e8aa60"),
+    (-265, 210, 30, 16, 0.9, "455569", "8699ac", "effaff"),
+    (-204, 34, 24, 13, 0.38, "873e2c", "bb6239", "e8aa60"),
     (144, 125, 30, 10, 0.96, "4c556c", "8590ac", "d7e7ff"),
-    (187, -126, 16, 17, 0.25, "627d80", "aec4bd", "f3ebce"),
+    (249, -126, 16, 17, 0.25, "627d80", "aec4bd", "f3ebce"),
     (-50, -165, 27, 14, 0.7, "34313e", "545266", "91869a"),
     (145, -33, 22, 12, 0.85, "302634", "523542", "e46432"),
     (39, 145, 15, 7, 0.88, "555540", "777759", "929c55"),
     (83, 181, 23, 12, 0.94, "354844", "527364", "d2e3dc"),
     (-117, -174, 19, 13, 0.54, "483d3d", "8c5542", "db9460"),
     (88, -168, 14, 12, 0.35, "515b66", "81918c", "dfd9ba"),
+    (-158, 251, 27, 23, 0.85, "435565", "8492a4", "eaf4f9"),
+    (54, 255, 19, 14, 0.72, "354844", "527364", "acb8a9"),
+    (287, 127, 28, 20, 0.93, "364c52", "637783", "dae5ee"),
+    (-285, -74, 26, 22, 0.74, "60403a", "9a6756", "d5aa72"),
+    (58, -258, 24, 17, 0.76, "393839", "5d5656", "977566"),
     (-161, -75, 20, 15, 0.65, "804636", "af6c49", "cc975f"),
 )
 

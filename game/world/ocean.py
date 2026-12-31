@@ -34,8 +34,8 @@ def ripples():
 def surface():
     # Subdivide only near the island. Vertex tint stays anchored as the waves move.
     cx, cz = dragonstone.CENTER
-    xs = [-390 - cx, *range(-80, 81, 2), 390 - cx]
-    zs = [-410 - cz, *range(-64, 65, 2), 410 - cz]
+    xs = [-630 - cx, *range(-80, 81, 2), 630 - cx]
+    zs = [-630 - cz, *range(-64, 65, 2), 920 - cz]
     rx, rz = dragonstone.RADII
     vertices, triangles, colors, uvs = [], [], [], []
     for j, z in enumerate(zs):

@@ -36,6 +36,8 @@ class Guard(Character):
         surface=ground,
         *,
         archer=None,
+        shield=False,
+        weapon="sword",
         outfit="army_uniform",
         knight=False,
         city="King's Landing",
@@ -48,8 +50,10 @@ class Guard(Character):
             position=(x, y, z),
             rotation_y=180,
         )
+        self.weapon_kind = weapon
         arm_sentry(
             self,
+            shield=shield,
             archer=False if knight else (index % 2 == 1 if archer is None else archer),
         )
         self.knight = knight
@@ -58,7 +62,9 @@ class Guard(Character):
             self.sword.enabled = False
             self.spear = Entity(parent=self, model=voxel_mesh(lance), double_sided=True)
             self.helm = Entity(
-                parent=self.mount, model=voxel_mesh(helm), double_sided=True
+                parent=self.mount,
+                model=voxel_mesh(lambda b: helm(b, outfit)),
+                double_sided=True,
             )
             self.attack_time = 0
             self.lance_pose()
@@ -87,15 +93,16 @@ class Guard(Character):
         self.right_arm.rotation_x = -22 - 53 * lower
 
 
-def helm(b):
+def helm(b, outfit=None):
+    plume = "176342" if outfit in ("tyrell", "hightower") else "922943"
     b(0, 1.76, 0, 0.73, 0.23, 0.78, "556579")
     b(0, 1.9, 0, 0.58, 0.1, 0.58, "8997a3")
     b(0, 1.64, 0, 0.77, 0.068, 0.81, "efb741")
     b(0, 1.54, 0.41, 0.072, 0.25, 0.06, "62768a")
     for s in (-1, 1):
         b(s * 0.34, 1.45, 0, 0.09, 0.36, 0.61, "414e63")
-    b(0, 2.03, -0.08, 0.11, 0.18, 0.68, "922943")
-    b(0, 1.93, -0.49, 0.11, 0.2, 0.25, "6b1835")
+    b(0, 2.03, -0.08, 0.11, 0.18, 0.68, plume)
+    b(0, 1.93, -0.49, 0.11, 0.2, 0.25, "10442d" if plume == "176342" else "6b1835")
 
 
 def lance(b):

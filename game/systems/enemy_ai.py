@@ -18,7 +18,7 @@ class EnemyAI:
         self.player = player
         self.damage = damage
         self.arrows = arrows
-        self.paths = Pursuit(player.collisions)
+        self.paths = None
 
     def clear_line(self, start, end):
         delta = end - start
@@ -30,12 +30,18 @@ class EnemyAI:
 
     def tick(self, squad, dt):
         hero = self.player.body
-        self.paths.track(hero)
+        if self.paths is None or self.paths.world is not self.player.collisions:
+            self.paths = Pursuit(self.player.collisions)
         # Stagger nearby windups so a group leaves room to read each cut.
         winding = any(n.attack_time and n.attack_time < 0.28 for n in squad if n.hp)
 
         for npc in squad:
-            if not npc.enabled or not npc.hp or not self.player.health:
+            if (
+                getattr(npc, "dormant", False)
+                or not npc.enabled
+                or not npc.hp
+                or not self.player.health
+            ):
                 continue
             if npc in self.damage.recoil or npc in self.damage.jumps:
                 continue
@@ -163,14 +169,14 @@ class EnemyAI:
     def touches(npc, hero):
         grip = npc.sword.world_position - hero.position
         blade = npc.sword.up.normalized() * npc.scale_y
-        for i in range(1, 13):
+        for i in range(1, 15 if getattr(npc, "weapon_kind", None) == "spear" else 13):
             p = grip + blade * (i * 0.1)
             if 0.03 < p.y < 1.78 and p.x * p.x + p.z * p.z <= 0.49**2:
                 return True
         return False
 
     def step(self, npc, hero, direction, step):
-        point = npc.position + direction * step
+        point = npc.position + direction * step * getattr(npc, "agility", 1)
         world = self.player.collisions
         if (point - hero.position).length() < 1.12:
             return

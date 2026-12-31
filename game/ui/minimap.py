@@ -8,10 +8,15 @@ from ursina import Entity, Texture, camera, window
 from game.ui.atlas import SCALE, directions, draw_map, project
 from game.world import (
     dragon_pit,
+    dragonstone,
     forest_trail,
+    hinterland,
     kings_landing,
     lower_ward,
     north_road,
+    reach,
+    riverlands,
+    southern,
     winterfell,
 )
 from game.world.frontier import CAMPS, SPANS, TILES, absolute, yard
@@ -89,6 +94,30 @@ def chart(level, scale):
         rect(cx - 10, cz - 9, cx + 10, cz + 9, "#b3824b", GOLD)
     elif level.district:
         square(lower_ward.LIMIT, "#899261")
+        for i, j in hinterland.TILES:
+            size = hinterland.CELL
+            rect(
+                i * size,
+                j * size,
+                (i + 1) * size,
+                (j + 1) * size,
+                "#315947" if j >= 0 else "#78604b",
+            )
+        for i, j in southern.LAND:
+            rect(i * 10, j * 10, i * 10 + 10, j * 10 + 10, "#c58e52")
+        for u, r in southern.ISLES:
+            rect(u - r, -158 - r, u + r, -158 + r, "#60657a")
+        for x, z in riverlands.WATER:
+            rect(x - 1, z - 1, x + 1, z + 1, "#448aa3")
+        for x, z in (riverlands.SITES | reach.SITES | southern.SITES).values():
+            rect(x - 6, z - 6, x + 6, z + 6, "#ffdb94")
+        for l, s, r, n in (*riverlands.SPANS, *reach.SPANS, *southern.SPANS):
+            rect(l - 2, s - 2, r + 2, n + 2, ROAD)
+        for l, s, r, n in hinterland.ROADS:
+            rect(l - 3, s - 3, r + 3, n + 3, ROAD)
+        for i, j in dragonstone.CELLS:
+            x, z = dragonstone.CENTER[0] + 3 * i, dragonstone.CENTER[1] + 2 * j
+            rect(x - 1.5, z - 1, x + 1.5, z + 1, "#56494b")
         for l, s, r, n in WOODS:
             rect(l, s, r, n, "#315947" if s > 0 else "#78604b")
         for x, z, length, vertical in RIVERS:

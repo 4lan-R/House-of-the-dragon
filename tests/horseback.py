@@ -6,7 +6,9 @@ from game.core.game import Game
 from game.core.input import Controls
 from game.systems.horseback import nearest
 from game.world import kings_landing
+from game.world.factions import REGIONAL, STRENGTH
 from game.world.regions import REGIONS, ROUTES
+from game.world.realms import HANDOFF
 from game.world.stables import layout
 
 
@@ -25,7 +27,9 @@ def run():
     for r in (kings_landing, *REGIONS):
         g.start_region(r)
         w = g.level.collisions
-        assert len(w.horses) == 3 and sum(n.knight for n in g.guards) >= 2
+        assert len(w.horses) == 3
+        if r in REGIONS:
+            assert sum(n.knight for n in g.guards) == STRENGTH[REGIONAL[r.NAME]].mounted
         breed = w.horses[0].breed
         health.add(breed.health)
         assert 0 < breed.health < g.player.health
@@ -57,12 +61,12 @@ def run():
     g.input("e")
     h = p.mount
     assert h
-    p.position = (-114, 0, 0)
+    p.position = (-HANDOFF + 10, 0, 0)
     g.view.yaw = -90
     g.player.stamina = 0
     g.player.exhausted = True
     g.tick(Controls(forward=1, running=True), 0.04)
-    assert p.x < -114.49 and g.player.stamina > 0
+    assert p.x < -HANDOFF + 9.51 and g.player.stamina > 0
     for _ in range(35):
         g.tick(Controls(forward=1, running=True), 0.04)
     assert g.level.district is ROUTES[0] and p.mount is h

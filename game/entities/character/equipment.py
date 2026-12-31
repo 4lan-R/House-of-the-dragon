@@ -74,6 +74,19 @@ def make_shield(body):
 
 def make_sword(body):
     grip = grip_node(body, position=(0.40, 0.61, 0.14))
+    kind = getattr(body, "weapon_kind", "sword")
+    if kind in ("axe", "spear"):
+        length = 1.65 if kind == "spear" else 1.12
+        block(grip, (0, 0.98 - length / 2, 0), (0.074, length, 0.074), "#73432b")
+        if kind == "axe":
+            block(grip, (0, 0.96, 0), (0.15, 0.26, 0.46), "#88939c")
+            block(grip, (0, 0.96, 0.25), (0.11, 0.43, 0.13), "#dde3e9")
+        else:
+            block(grip, (0, 0.93, 0), (0.14, 0.12, 0.14), "#e8ac3c")
+            for i in range(4):
+                w = 0.16 - i * 0.035
+                block(grip, (0, 1 + i * 0.105, 0), (w, 0.11, w), "#dae5ed")
+        return grip
     block(grip, (0, 0, 0), (0.065, 0.34, 0.07), "#71383a")
     block(grip, (0, -0.17, 0), (0.095, 0.08, 0.09), "#ffc35f")
     block(grip, (0, 0.16, 0), (0.36, 0.07, 0.10), "#e39b36")

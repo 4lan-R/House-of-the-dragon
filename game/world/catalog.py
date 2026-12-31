@@ -8,10 +8,15 @@ from game.world import (
     dragon_pit,
     dragonstone,
     forest_trail,
+    hinterland,
     kings_landing,
     lower_ward,
     north_road,
+    reach,
+    riverlands,
+    southern,
     stables,
+    standards,
     wilderness,
     winterfell,
 )
@@ -56,6 +61,10 @@ def city_floor(b, rng):
     forest_trail.floor(b, kings_landing)
     north_road.floor(b, False)
     wilderness.terrain(b)
+    hinterland.terrain(b)
+    riverlands.terrain(b)
+    reach.terrain(b)
+    southern.terrain(b)
     dragonstone.terrain(b)
     causeways(b)
 
@@ -65,6 +74,11 @@ def city_structures(b, finish, rng):
         area.buildings(b, finish)
     stables.shed(kings_landing, b, finish)
     wilderness.landmarks(b, finish)
+    hinterland.groves(b, finish)
+    riverlands.buildings(b, finish)
+    reach.buildings(b, finish)
+    southern.buildings(b, finish)
+    standards.buildings(b, finish)
     for route in ROUTES:
         route.road(b, finish, city=True)
     forest_trail.woodland(b, finish, kings_landing)
@@ -114,7 +128,7 @@ WORLDS = {
         city_floor,
         city_structures,
         forest_trail.surface(kings_landing),
-        dragon_pit.CENTERS[-1] + dragon_pit.RADIUS,
+        max(hinterland.LIMIT, dragonstone.CENTER[1] + dragonstone.RADII[1] + 10),
         "ffdfbc",
         (39, 85),
     ),

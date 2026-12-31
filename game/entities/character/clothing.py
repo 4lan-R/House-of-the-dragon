@@ -117,13 +117,26 @@ def tunic(box, tint):
     box(0, 1.06, 0.01, 0.36, 0.12, 0.44, "e1c39b")
 
 
+HOUSE_COLORS = {
+    "tyrell": ("186638", "c59838", "ffdc69", "12472f"),
+    "hightower": ("185e49", "abbaca", "dae6ef", "575d68"),
+    "martell": ("d66420", "ca8933", "ffd366", "ad441d"),
+    "greyjoy": ("242328", "171619", "e6b243", "0d0d10"),
+}
 GUARD_TRIM = {
+    **{name: colors[2] for name, colors in HOUSE_COLORS.items()},
+    "tully": "d8e4ef",
+    "strong": "777982",
+    "wall_watch": "22232a",
     "army_uniform": "da2134",
     "northern_guard": "869db4",
     "storm_guard": "177654",
     "tide_guard": "15958e",
 }
 OUTFITS = {
+    "tully": lambda box: army_uniform(box, "23569d", "acbdcf", "ebf5ff", "ae2237"),
+    "strong": lambda box: army_uniform(box, "34303b", "595964", "90929a", "292832"),
+    "wall_watch": lambda box: army_uniform(box, "16171b", "0f1014", "2b2c33", "08090b"),
     "storm_guard": lambda box: army_uniform(
         box, "177654", "252f35", "e8ae35", "0e463c"
     ),
@@ -133,6 +146,8 @@ OUTFITS = {
     "army_uniform": army_uniform,
     "northern_guard": northern_guard,
 }
+for name, colors in HOUSE_COLORS.items():
+    OUTFITS[name] = lambda box, colors=colors: army_uniform(box, *colors)
 for name, tint in CLOTH.items():
     OUTFITS[name] = lambda box, tint=tint: tunic(box, tint)
 
@@ -156,13 +171,21 @@ def sleeve(box, outfit, skin):
             0.215,
             0.036,
             0.449,
-            "8f1625" if outfit == "army_uniform" else "315482",
+            HOUSE_COLORS[outfit][0]
+            if outfit in HOUSE_COLORS
+            else "42414b"
+            if outfit == "strong"
+            else "111115"
+            if outfit == "wall_watch"
+            else "8f1625"
+            if outfit == "army_uniform"
+            else "315482",
         )
         box(0, -0.32, 0, 0.17, 0.08, 0.35, accent)
     else:
         box(0, -0.14, 0, 0.16, 0.39, 0.32, "242432")
         box(0, -0.32, 0, 0.17, 0.05, 0.33, "da223c")
-    box(0, -0.4, 0.025, 0.135, 0.12, 0.18, skin)
+    box(0, -0.4, 0.025, 0.135, 0.12, 0.18, "111115" if outfit == "wall_watch" else skin)
 
 
 def boots(box, outfit):

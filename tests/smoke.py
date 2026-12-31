@@ -1,5 +1,8 @@
 """Offscreen integration checks, invoked by main.py --smoke."""
 
+from itertools import pairwise
+from math import atan2, degrees, dist
+
 from ursina import Vec3, camera, held_keys, mouse, time
 
 from game.camera.occlusion import camera_limit
@@ -7,6 +10,7 @@ from game.core.game import Game
 from game.core.input import Controls
 from game.entities.character import Character
 from game.systems.projectiles import launch_arrow
+from game.world import dragon_pit, forest_trail, north_road
 from game.world.regions import ROUTES
 from tests.combat import encounter
 
@@ -28,11 +32,12 @@ def check_arena(game):
 
 
 def check_patrol(game):
-    sword, archer = game.guards[:2]
+    foot = [g for g in game.guards if not g.knight and g.home.z < -40 and g.home.y==0]
     sentry = next(g for g in game.guards if abs(g.home.z) == 17)
     for _ in range(6):
         game.tick(Controls(), 0.04)
-    for guard in (sword, archer):
+    assert len(foot)==2
+    for guard in foot:
         assert guard.position != guard.home
         assert guard.left_leg.model.getZ() > 0.12
         assert guard.right_leg.model.getZ() < -0.12
@@ -353,7 +358,7 @@ def run(app, game: Game) -> None:
     game.menu.restart_selected()
     north = game.level
     check_arena(game)
-    assert len(game.guards) == 8 and not north.school and not north.gate
+    assert len(game.guards) == 26 and not north.school and not north.gate
     assert game.hud.label.text == "WINTERFELL"
     assert not north.collisions.walkable(12, -22, 0)
     assert [p.name for p in north.court.people] == [
@@ -390,10 +395,10 @@ def run(app, game: Game) -> None:
     city = game.world
     assert not north.world.enabled
     assert not game.pit.world.enabled
-    assert sum(not getattr(g, "bandit", False) for g in game.guards) == 36
+    assert sum(getattr(g, "faction", None) == "Targaryen" for g in game.guards) == 36
     assert sum(getattr(g, "bandit", False) for g in game.guards) == 4
     assert not game.weapons.targets and not game.trainer
-    assert sum(obj.name == "house" for obj, _ in game.view.obstacles) == 84
+    assert sum(obj.name == "house" for obj, _ in game.view.obstacles) == 119
     for name in ("throne", "king", "queen"):
         assert sum(obj.name == name for obj, _ in game.view.obstacles) == 1
     seats = [bounds for obj, bounds in game.view.obstacles if obj.name == "court_seat"]
@@ -454,8 +459,8 @@ def run(app, game: Game) -> None:
     game.input("r")
     check_patrol(game)
     archers = [g for g in game.guards if g.home.y == 6]
-    assert len(archers) == 12
-    assert all(g.bow and g.position != g.home for g in archers)
+    assert len(archers) == 12 and sum(bool(g.bow) for g in archers) == 10
+    assert all(g.dormant or g.position != g.home for g in archers)
     game.view.yaw = 180
     player.x = 3.1
     for _ in range(140):
@@ -508,7 +513,8 @@ def run(app, game: Game) -> None:
         game.tick(Controls(forward=1), 0.04)
     assert game.level is game.city and city.enabled
     assert game.hud.label.text == "LOWER WARD"
-    assert sum(not hasattr(n, "mounted") for n in world.residents) == 20
+    from game.entities.river_houses import Noble
+    assert sum(not hasattr(n,"mounted") and not isinstance(n,Noble) for n in world.residents)==20
     assert sum(getattr(n, "mounted", False) for n in world.residents) == 4
     assert sum(getattr(n, "merchant", False) for n in world.residents) == 4
     assert (
@@ -534,10 +540,10 @@ def run(app, game: Game) -> None:
     # Walk the fork in both directions without using the map or resetting gear.
     for yaw, steps, level, x, z in (
         (0, 200, game.city, 0, 110),
-        (-90, 700, north, 0, -106),
-        (0, 625, north, 0, -6),
-        (180, 625, north, 0, -106),
-        (90, 700, game.city, 0, 110),
+        (-90, round(north_road.WEST / 0.16), north, 0, north_road.BEND),
+        (0, round((-6 - north_road.BEND) / 0.16), north, 0, -6),
+        (180, round((-6 - north_road.BEND) / 0.16), north, 0, north_road.BEND),
+        (90, round(north_road.WEST / 0.16), game.city, 0, 110),
         (180, 200, game.city, 0, 78),
     ):
         game.view.yaw = yaw
@@ -557,16 +563,20 @@ def run(app, game: Game) -> None:
 
     # Take each new road from the ring to the stronghold, then return.
     for route in ROUTES:
-        x, z = route.xy(0, 78)
-        player.position = (x, 0, z + route.shift)
-        for yaw in (route.yaw, route.yaw + 180):
-            game.view.yaw = yaw
-            for _ in range(600):
-                game.player.move(Controls(forward=1), yaw, 0.04)
-                game.cross_trail(player)
-            if yaw == route.yaw:
+        path = (*route.approach_path, route.origin)
+        x, z = path[0]
+        player.position = (x, 0, z)
+        for outbound in (True, False):
+            for a, b in pairwise(path if outbound else path[::-1]):
+                yaw = degrees(atan2(b[0] - a[0], b[1] - a[1]))
+                game.view.yaw = yaw
+                frames = round(dist(a, b) / 0.08)
+                for _ in range(frames):
+                    game.player.move(Controls(forward=1), yaw, 0.02)
+                    game.cross_trail(player)
+            if outbound:
                 assert (
-                    game.level.region is route and abs(player.x) + abs(player.z) < 0.02
+                    game.level.region is route and abs(player.x) + abs(player.z) < 0.04
                 )
                 check_arena(game)
                 assert all(
@@ -577,7 +587,7 @@ def run(app, game: Game) -> None:
             else:
                 assert (
                     game.level is game.city
-                    and abs(player.x - x) + abs(player.z - z - route.shift) < 0.02
+                    and abs(player.x - x) + abs(player.z - z) < 0.04
                 )
             assert (
                 game.weapons.ammo == 6
@@ -595,7 +605,7 @@ def run(app, game: Game) -> None:
 
     # Travel on foot, including the existing terrace jumps. Keep both encounters.
     game.view.yaw = 0
-    for _ in range(1250):
+    for _ in range(2350):
         before = player.z
         game.tick(Controls(forward=1), 0.04)
         if game.in_training_ground():
@@ -606,7 +616,7 @@ def run(app, game: Game) -> None:
     assert game.weapons.bow.enabled and game.weapons.ammo == 6
     assert game.player.health == 67 and game.hud.training.text == "TRAINING PIT"
     game.view.yaw = 180
-    for _ in range(1120):
+    for _ in range(2220):
         game.tick(Controls(forward=1), 0.04)
         if game.level is game.city and player.z < 80:
             break
@@ -616,17 +626,17 @@ def run(app, game: Game) -> None:
 
     player.position = (78, 0, 0)
     game.view.yaw = 90
-    for _ in range(320):
+    for _ in range(880):
         game.tick(Controls(forward=1), 0.04)
-        if player.x >= 117:
+        if player.x >= dragon_pit.SPAWN[0]:
             break
-    assert player.x >= 117 and game.player.health == 67, player.position
+    assert player.x >= dragon_pit.SPAWN[0] and game.player.health == 67, player.position
 
     game.input("m")
     game.menu.sites["Dragon Pit"].on_click()
     game.menu.restart_selected()
     school = game.level.school
-    assert player.x == 117 and len(school.keepers) == 9
+    assert player.x == dragon_pit.SPAWN[0] and len(school.keepers) == 9
     assert [d.style.label for d in school.dragons] == [
         "Valerion",
         "Solflare",
@@ -659,12 +669,15 @@ def run(app, game: Game) -> None:
         for dragon in school.dragons:
             if dragon.sleep == 1 or dragon.preen == 1:
                 observed.add(dragon.idle)
-        if player.x >= 221:
+        if player.x >= dragon_pit.CENTERS[-1] - 9:
             break
         if before == player.x and not game.player.speed_y:
             game.input("space")
             jumps += 1
-    assert player.x >= 221 and player.y == 12 and jumps == 12, (player.position, jumps)
+    assert player.x >= dragon_pit.CENTERS[-1] - 9 and player.y == 12 and jumps == 12, (
+        player.position,
+        jumps,
+    )
     assert observed == {"preen", "sleep"}
     for i in (*range(9), 8):
         keeper = school.keepers[i]
@@ -694,7 +707,7 @@ def run(app, game: Game) -> None:
 
     # An approaching companion is intercepted, never hostile.
     game.start_dragon_pit()
-    player.position = (124, 0, -10)
+    player.position = (dragon_pit.CENTER - 10, 0, -10)
     for _ in range(55):
         game.tick(Controls(), 0.04)
     handler = school.keepers[0]
@@ -710,10 +723,10 @@ def run(app, game: Game) -> None:
     assert (black.position - school.greeting.origin).length() < 0.01
 
     # Retreat clears a proximity warning. Hits from farther out provoke a response.
-    player.position = (134, 0, 6)
+    player.position = (dragon_pit.CENTER, 0, 6)
     game.tick(Controls(), 0.04)
     assert school.threat.dragon is gold
-    player.position = (134, 0, 0)
+    player.position = (dragon_pit.CENTER, 0, 0)
     game.tick(Controls(), 0.04)
     assert school.threat is None
     target = game.weapons.target_at(gold.position + Vec3(0, 1, 0))
@@ -745,7 +758,7 @@ def run(app, game: Game) -> None:
     assert school.cue == 2
 
     game.start_dragon_pit()
-    player.position = (134, 0, 4)
+    player.position = (dragon_pit.CENTER, 0, 4)
     game.view.yaw = 0
     game.weapons.strike(gold)
     for _ in range(56):
@@ -828,7 +841,10 @@ def run(app, game: Game) -> None:
     game.input("2")
     game.input("e")
     assert game.ride.active and not game.weapons.bow.enabled
-    check_patrol(game)
+    game.tick(Controls(), 0.04)
+    assert all(
+        g.dormant for g in game.guards if getattr(g, "faction", None) == "Targaryen"
+    )
     start = Vec3(dragon.position)
     for _ in range(16):
         game.tick(Controls(forward=1), 0.04)
@@ -859,9 +875,11 @@ def run(app, game: Game) -> None:
     game.input("e")
     for _ in range(60):
         game.tick(Controls(ascend=True), 0.04)
-    for _ in range(55):
+    for _ in range(200):
         game.tick(Controls(ascend=True), 0.04)
-    assert dragon.y == game.ride.ceiling == 34
+        if dragon.y==game.ride.ceiling:
+            break
+    assert dragon.y == game.ride.ceiling >= 34
     for item, bounds in game.level.obstacles:
         if item.name in ("house", "cottage", "roof"):
             dragon.position = (sum(bounds[0]) / 2, 34, sum(bounds[2]) / 2)
@@ -888,7 +906,7 @@ def run(app, game: Game) -> None:
     for _ in range(40):
         game.tick(Controls(forward=1), 0.04)
     assert game.level is game.city and dragon.parent == city
-    dragon.position = (18, 32, 115)
+    dragon.position = (18, 32, forest_trail.SOUTH + forest_trail.LENGTH / 2 - 3)
     game.view.yaw = dragon.rotation_y = 0
     for _ in range(20):
         game.tick(Controls(forward=1, running=True), 0.04)

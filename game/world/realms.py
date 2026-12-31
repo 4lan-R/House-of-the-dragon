@@ -9,8 +9,9 @@ from game.world import strongholds
 from game.world.stables import SPUR
 
 # Distances from the center of the Lower Ward, measured along each road.
-CENTER = 174
-HANDOFF = 116
+CENTER = 398
+HANDOFF = CENTER - 58
+BRIDGE_START = CENTER - 84
 ROAD_HALF = 3
 
 
@@ -70,9 +71,23 @@ class Realm:
             for u, v in getattr(self.castle, "POSTS", ((5, -10), (5, 2), (4, 10)))
         ]
 
+    @property
+    def approach_path(self):
+        # The eastern roads branch around the dragon terraces before turning
+        # back towards the two distant castles.
+        if self.shift:
+            gate = 78 if self.shift > 0 else -78
+            return (
+                (78, gate),
+                (184, gate),
+                (184, self.shift),
+                (BRIDGE_START, self.shift),
+            )
+        return (self.xy(0, 78), self.xy(0, BRIDGE_START))
+
     def approach(self, x, z):
         u, d = self.local(x, z - self.shift)
-        return abs(u) <= ROAD_HALF and 90 <= d <= 139
+        return abs(u) <= ROAD_HALF and BRIDGE_START <= d <= CENTER - 35
 
     def ground(self, x, z):
         u, v = self.local(x, z)
@@ -189,6 +204,6 @@ class Realm:
 
     def draw_road(self, rect, city=True):
         ox, oz = self.origin if city else (0, 0)
-        x, z = self.xy(-3, -96 if city else -84)
+        x, z = self.xy(-3, -84)
         a, b = self.xy(3, -34 if city else 16)
         rect(ox + min(x, a), oz + min(z, b), ox + max(x, a), oz + max(z, b), "#dfb67b")

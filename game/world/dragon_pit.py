@@ -4,9 +4,9 @@ from math import cos, hypot, sin, tau
 from random import Random
 
 NAME = "Dragon Pit"
-CENTER = 134
+CENTER = 214
 RADIUS = 20
-SPAWN = (117, 0, 0)
+SPAWN = (CENTER - 17, 0, 0)
 CUES = ("Bow", "Spread wings", "Breathe fire")
 CENTERS = (CENTER, CENTER + 48, CENTER + 96)
 SIZES = ((0.34, 0.34), (0.54, 0.72), (0.95,))

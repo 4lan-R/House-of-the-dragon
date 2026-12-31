@@ -12,9 +12,11 @@ HEIGHT = 1.78
 def update_hitbox(npc):
     x, y, z = npc.position
     r = 0.59 if getattr(npc, "shield", None) else 0.5
+    size = getattr(npc, "body_size", 1)
+    r *= size
     npc.hitbox = (
         (x - r, x + r),
-        (y, y + (2.15 if getattr(npc, "shield", None) else 1.89)),
+        (y, y + size * (2.15 if getattr(npc, "shield", None) else 1.89)),
         (z - r, z + r),
     )
     npc.boxes = [npc.hitbox]
@@ -128,7 +130,8 @@ class CollisionWorld:
                 ):
                     return False
         if any(
-            n is not ignore and (n.x - x) ** 2 + (n.z - z) ** 2 < 0.9**2
+            n is not ignore
+            and (n.x - x) ** 2 + (n.z - z) ** 2 < getattr(n, "personal_space", 0.9) ** 2
             for n in self.residents
         ):
             return False
@@ -146,6 +149,11 @@ class CollisionWorld:
             return False
         return not any(
             actor is not ignore
+            and (
+                not getattr(actor, "dormant", False)
+                or not actor.waiting
+                or (abs(actor.home.x - x) < 8 and abs(actor.home.z - z) < 8)
+            )
             and actor.enabled
             and actor.hp
             and abs(actor.y - y) < HEIGHT

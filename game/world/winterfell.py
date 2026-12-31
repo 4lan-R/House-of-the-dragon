@@ -3,7 +3,14 @@
 from random import Random
 
 from game.core.data import load_data
-from game.world import north_road, northern_court, weather, winter_village
+from game.world import (
+    far_north,
+    north_road,
+    northern_court,
+    northlands,
+    weather,
+    winter_village,
+)
 
 precipitation = weather.SNOW
 CONFIG = load_data("worlds/winterfell.json")
@@ -26,11 +33,18 @@ FIRE = "ff992d"
 
 def ground(x, z):
     return (
-        0 if max(abs(x), abs(z)) <= LIMIT or north_road.contains(x, z, True) else None
+        0
+        if max(abs(x), abs(z)) <= LIMIT
+        or (x // 12, z // 12) in far_north.LAND
+        or northlands.contains(x, z)
+        or north_road.contains(x, z, True)
+        else None
     )
 
 
 def paving(b):
+    northlands.terrain(b)
+    far_north.terrain(b)
     # Carry the snowfield down to the water with broken courses of slate.
     banks = Random(218)
     b(0, -9, 0, 123.9, 8.65, 123.9, "5b6572")
@@ -260,6 +274,8 @@ def fortifications(b, finish):
 
 
 def buildings(b, finish):
+    northlands.buildings(b, finish)
+    far_north.buildings(b, finish)
     fortifications(b, finish)
     for s in (-1, 1):
         for z in (-22, 22):
@@ -330,6 +346,26 @@ def buildings(b, finish):
 
 
 def chart(square, rect):
+    for i, j in far_north.LAND:
+        rect(i * 12, j * 12, i * 12 + 12, j * 12 + 12, "#b9d5e4")
+    rect(-120, 160, 120, 176, "#5296c4")
+    for l, s, r, n in far_north.SPANS:
+        rect(l - 2, s - 2, r + 2, n + 2, "#927b61")
+    for x, z in (far_north.CASTLE, *far_north.RUINS, *far_north.CAMPS.values()):
+        rect(x - 6, z - 6, x + 6, z + 6, "#394359")
+    for i, j in northlands.LAND:
+        size = northlands.CELL
+        rect(
+            i * size,
+            j * size,
+            (i + 1) * size,
+            (j + 1) * size,
+            "#71917b" if j < -15 else "#b7cfdb",
+        )
+    for x, z in northlands.ICE:
+        rect(x - 4, z - 1, x + 4, z + 1, "#578eaa")
+    for l, s, r, n in northlands.SEGMENTS:
+        rect(l - 2, s - 2, r + 2, n + 2, "#a68a61")
     square(LIMIT, "#e4effb")
     square(34, "#91c3dc")
     square(26, "#e4effb")

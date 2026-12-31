@@ -4,9 +4,9 @@ from math import floor, hypot, sin
 from random import Random
 
 NAME = "Dragonstone"
-CENTER = (177, 196)
-BEACH = (177, 166)
-ELDER_ROOST = (177, 3, 226)
+CENTER = (208, 368)
+BEACH = (CENTER[0], CENTER[1] - 30)
+ELDER_ROOST = (CENTER[0], 3, CENTER[1] + 30)
 RADII = (62, 48)
 
 

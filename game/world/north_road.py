@@ -2,16 +2,24 @@
 
 from random import Random
 
+from game.world import northlands
+
 FORK = 110
-WEST = 112
-OFFSET = 216
+WEST = 208
+OFFSET = 392
 BEND = FORK - OFFSET
 HALF = 2.5
 ARENA_Z = -78
-LIMIT = abs(BEND) + 9
+LIMIT = OFFSET - 88
+
+
+def foothills(x, z):
+    return -240 <= x <= -64 and 90 <= z <= 110
 
 
 def contains(x, z, north):
+    if foothills(x - WEST if north else x, z + OFFSET if north else z):
+        return True
     if north:
         return (abs(x) <= HALF and BEND - HALF <= z <= -60) or (
             0 <= x <= WEST - 22 and abs(z - BEND) <= HALF
@@ -22,12 +30,20 @@ def contains(x, z, north):
 def crossing(x, z, north):
     if not contains(x, z, north):
         return False
+    if north and foothills(x - WEST, z + OFFSET):
+        return z + OFFSET < 102
+    if not north and foothills(x, z):
+        return z >= 104
     if north:
         return x > WEST - 36 and abs(z - BEND) <= HALF
     return x < -40 and abs(z - FORK) <= HALF
 
 
 def floor(b, north):
+    if not north:
+        b(-152, -8, 102, 176, 7.95, 4, "6d8055")
+        b(-77, -8, 95, 26, 7.96, 10, "6d8055")
+        b(-78, -0.04, 100, 5, 0.07, 20, "ae895e")
     dx, dz = (WEST, -OFFSET) if north else (0, 0)
     # Both worlds use the same seeded terrain across the handoff.
     rng = Random(583)
@@ -61,6 +77,8 @@ def floor(b, north):
 
     for side in (-1, 1):
         for step in range(18, WEST + 12, 5):
+            if step >= 60:
+                continue
             if not north and (side < 0 or step < WEST - 10):
                 bank(dx - step, FORK + dz + side * 11, 3 + step % 4)
     if north:
@@ -68,7 +86,11 @@ def floor(b, north):
             bank(-11, z, 5)
         for side in (-1, 1):
             for z in range(BEND + 11, -62, 5):
-                if side < 0 or abs(z - ARENA_Z) > 12:
+                if (
+                    z % 4 == 0
+                    and not northlands.junction(z)
+                    and (side < 0 or abs(z - ARENA_Z) > 12)
+                ):
                     bank(side * 11, z, 4 + z % 3)
         for z in range(BEND + 11, -61):
             for x in range(-10, 11):
@@ -101,6 +123,8 @@ def scenery(b, finish, north):
         for step in range(19, WEST + 10, 4):
             if north != (step >= 40) or (s == 1 and abs(step - WEST) < 5):
                 continue
+            if s < 0 and 60 <= step <= 92:
+                continue
             pine(
                 (WEST if north else 0) - step,
                 (BEND if north else FORK) + s * 6.4,
@@ -117,15 +141,22 @@ def scenery(b, finish, north):
             )
         if north:
             for z in range(BEND + 10, -62, 4):
-                if s < 0 or abs(z - ARENA_Z) > 4:
+                if not northlands.junction(z) and (s < 0 or abs(z - ARENA_Z) > 4):
                     pine(s * 6.5, z, 6 + z % 4)
             for z in range(BEND + 10, -61, 12):
-                torch(b, finish, s * 3.2, z)
+                if not northlands.junction(z, 3):
+                    torch(b, finish, s * 3.2, z)
 
 
 def chart(rect, north):
     x = WEST if north else 0
     z = BEND if north else FORK
+    if not north:
+        rect(-240, 100, -64, 104, "#537350")
+        rect(-90, 90, -64, 100, "#537350")
+        rect(-80, 90, -76, 110, "#cda979")
+    else:
+        rect(-32, BEND - 8, 144, BEND, "#537350")
     rect(x - WEST - HALF, z - HALF, x - 12, z + HALF, "#a1b9af")
     rect(x - WEST - 2.5, z - 2.5, x - 1, z + 2.5, "#cda979")
     if north:

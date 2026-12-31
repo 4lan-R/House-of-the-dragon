@@ -40,8 +40,10 @@ class WorldCatalogTests(unittest.TestCase):
                 self.assertIsNotNone(spec.surface(x, z), key.NAME)
 
     def test_no_immediate_return_after_transfer(self):
+        from game.world.realms import HANDOFF
+
         for route in ROUTES:
-            x, z = route.xy(0, 117)
+            x, z = route.xy(0, HANDOFF + 1)
             z += route.shift
             link = crossing(kings_landing, x, z)
             self.assertIs(link.destination, route)

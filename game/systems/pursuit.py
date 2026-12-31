@@ -11,30 +11,56 @@ class Pursuit:
         self.world = world
         self.tiles = {}
         self.goal = None
-        for x in range(-world.limit, world.limit + 1):
-            for z in range(-world.limit, world.limit + 1):
-                h = world.ground(x, z)
-                if h is not None and world.clearance(x, z, h)[0] <= h:
-                    self.tiles[x, z] = h
+        self.blocked = set()
+        self.distance = {}
+        self.frontier = deque()
+
+    def tile(self, p):
+        # Static collision geometry is queried only as an encounter explores it.
+        if p not in self.tiles and p not in self.blocked:
+            h = self.world.ground(*p)
+            if (
+                max(map(abs, p)) <= self.world.limit
+                and h is not None
+                and self.world.clearance(*p, h)[0] <= h
+            ):
+                self.tiles[p] = h
+            else:
+                self.blocked.add(p)
+        return self.tiles.get(p)
 
     def track(self, hero):
-        goal = (floor(hero.x + 0.5), floor(hero.z + 0.5))
-        if goal not in self.tiles:
-            gx, gz = goal
-            goal = min(self.tiles, key=lambda p: (p[0] - gx) ** 2 + (p[1] - gz) ** 2)
-        if goal == self.goal:
-            return
-        self.goal = goal
-        self.distance = {goal: 0}
-        queue = deque([goal])
-        while queue:
-            x, z = queue.popleft()
+        gx, gz = floor(hero.x + 0.5), floor(hero.z + 0.5)
+        goal = gx, gz
+        if self.tile(goal) is None:
+            # At a doorway the nearest whole tile can be inside a wall.
+            nearby = ((gx + i, gz + j) for i in range(-3, 4) for j in range(-3, 4))
+            goal = min(
+                (p for p in nearby if self.tile(p) is not None),
+                key=lambda p: (p[0] - gx) ** 2 + (p[1] - gz) ** 2,
+                default=None,
+            )
+        if self.goal != goal:
+            self.goal = goal
+            self.distance = {goal: 0} if goal else {}
+            self.frontier = deque(self.distance)
+
+    def expand(self, cell):
+        # Share a breadth-first search across the squad. Stop after reaching
+        # the requested fighter and its neighbours, not the whole continent.
+        while self.frontier:
+            x, z = self.frontier[0]
+            depth = self.distance[x, z]
+            if depth >= min(80, self.distance.get(cell, 80) + 2):
+                break
+            self.frontier.popleft()
             for p in ((x - 1, z), (x + 1, z), (x, z + 1), (x, z - 1)):
-                if p in self.distance or p not in self.tiles:
+                if p in self.distance:
                     continue
-                if abs(self.tiles[p] - self.tiles[x, z]) <= 1:
-                    self.distance[p] = self.distance[x, z] + 1
-                    queue.append(p)
+                h = self.tile(p)
+                if h is not None and abs(h - self.tiles[x, z]) <= 1:
+                    self.distance[p] = depth + 1
+                    self.frontier.append(p)
 
     def retreat(self, npc, hero, dt):
         x, y, z = npc.position
@@ -60,8 +86,12 @@ class Pursuit:
     def advance(self, npc, hero, dt):
         x, y, z = npc.position
         cell = floor(x + 0.5), floor(z + 0.5)
+        self.track(hero)
+        self.expand(cell)
         others = [
-            (a.x, a.z) for a in self.world.actors if a != npc and a.enabled and a.hp
+            (a.x, a.z)
+            for a in self.world.actors
+            if a != npc and not getattr(a, "dormant", False) and a.enabled and a.hp
         ]
         choices = []
         for i in (-1, 0, 1):

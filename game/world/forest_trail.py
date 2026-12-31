@@ -8,7 +8,7 @@ from game.world.layout import LIMIT
 from game.world.regions import ROUTES
 from game.world.terrain import ground
 
-LENGTH = 52
+LENGTH = 96
 SOUTH = lower_ward.LIMIT + 2
 NORTH = -LIMIT - 1.5
 OFFSET = SOUTH + LENGTH - NORTH
@@ -37,11 +37,12 @@ def change_map(city, x, z):
 
 def surface(city):
     from game.world.frontier import bypass
+    from game.world.hinterland import woodland_ground
 
     def sample(x, z):
         if city and (height := dragonstone.elevation(x, z)) is not None:
             return height
-        if city and bypass(x, z):
+        if city and (bypass(x, z) or woodland_ground(x, z)):
             return 0
         if city and north_road.contains(x, z, False):
             return 0
@@ -61,7 +62,7 @@ def surface(city):
 
 
 def path_center(step):
-    return round(1.45 * sin(2 * pi * step / LENGTH))
+    return round(1.45 * sin(4 * pi * step / LENGTH))
 
 
 def floor(block, city):

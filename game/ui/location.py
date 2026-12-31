@@ -1,16 +1,23 @@
 """Regional HUD labels and nearby road directions."""
 
+from itertools import pairwise
 from math import cos, radians
 
 from game.entities.resident import nearby_merchant
+from game.entities.river_houses import nearby_title
 from game.systems.horseback import nearest
 from game.world import (
     dragon_pit,
     dragonstone,
+    far_north,
     forest_trail,
     kings_landing,
     lower_ward,
     north_road,
+    northlands,
+    reach,
+    riverlands,
+    southern,
     winter_village,
     winterfell,
 )
@@ -57,6 +64,12 @@ def update_location(game, position):
                 label = "WINTERFELL WEST   /   KING'S LANDING EAST"
             else:
                 label = "WINTERFELL NORTH   /   KING'S LANDING EAST"
+        if game.level.region is winterfell:
+            label = (
+                far_north.location(position.x, position.z)
+                or northlands.location(position.x, position.z)
+                or label
+            )
         game.hud.location(label)
         return
     city = game.level.district
@@ -74,6 +87,14 @@ def update_location(game, position):
         return
     if city and nearby_merchant(position, game.level.collisions.residents):
         game.hud.location("TRAVELLING MERCHANT   /   E   REFILL ARROWS")
+        return
+    if city and (
+        label := nearby_title(position.x, position.z)
+        or riverlands.location(position.x, position.z)
+        or reach.location(position.x, position.z)
+        or southern.location(position.x, position.z)
+    ):
+        game.hud.location(label)
         return
     if city and (label := landmark_name(position.x, position.z)):
         game.hud.location(label)
@@ -96,11 +117,21 @@ def update_location(game, position):
 
     if city:
         for route in ROUTES:
-            u, d = route.local(position.x, position.z - route.shift)
-            if abs(u) < 7 and d > 70:
-                direction = {90: "EAST", -90: "WEST", 180: "SOUTH"}[route.yaw]
-                game.hud.location(route.NAME.upper() + "   /   " + direction + " ROAD")
-                return
+            path = (*route.approach_path, route.origin)
+            for (x, z), (a, c) in reversed(list(pairwise(path))):
+                if (
+                    min(x, a) - 5 <= position.x <= max(x, a) + 5
+                    and min(z, c) - 5 <= position.z <= max(z, c) + 5
+                ):
+                    direction = (
+                        ("EAST" if a > x else "WEST")
+                        if a != x
+                        else ("NORTH" if c > z else "SOUTH")
+                    )
+                    game.hud.location(
+                        route.NAME.upper() + "   /   " + direction + " ROAD"
+                    )
+                    return
     distance = position.z - forest_trail.start(city)
     if city and abs(position.z - north_road.FORK) < 6 and position.x < 8:
         game.hud.location(

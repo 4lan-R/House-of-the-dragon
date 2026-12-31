@@ -31,6 +31,7 @@ class Motion:
         if self.gear.bow is not None:
             self.bowstring(0)
         self.live = True
+        self.needs_pose=True
 
     def bowstring(self, draw):
         bow = self.gear.bow
@@ -47,6 +48,8 @@ class Motion:
 
     def update(self, combat, dt):
         body, gear = self.body, self.gear
+        if getattr(body, "dormant", False) and not self.needs_pose:
+            return
         hero = body is combat.player.body
         if body in combat.damage.falls or not (
             combat.player.health if hero else body.hp
@@ -60,6 +63,7 @@ class Motion:
         if not body.enabled or dt <= 0:
             return
 
+        self.needs_pose=False
         delta = body.position - self.previous
         self.previous = body.position
         self.clock += dt

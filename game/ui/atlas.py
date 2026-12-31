@@ -11,9 +11,16 @@ from PIL import Image, ImageDraw, ImageFont
 from game.world import (
     dragon_pit,
     dragonstone,
+    far_north,
     forest_trail,
+    hinterland,
     kings_landing,
     lower_ward,
+    north_road,
+    northlands,
+    reach,
+    riverlands,
+    southern,
     winter_village,
     winterfell,
 )
@@ -22,8 +29,9 @@ from game.world.layout import ARENA_CENTER, MAP_NAME
 from game.world.regions import REGIONS, ROUTES
 from game.world.wilderness import RIVERS, WOODS
 
-WIDTH, HEIGHT = 1440, 1080
-SCALE = 1.96
+WIDTH, HEIGHT = 1760, 1320
+CENTER_X, CENTER_Y = WIDTH // 2, 780
+SCALE = 1.06
 SITES = {r.NAME: ORIGIN[r] for r in REGIONS}
 SITES.update(
     {
@@ -38,16 +46,20 @@ YARDS = {r.NAME: absolute(r, *yard(r)) for r in REGIONS}
 def project(x, z, city=True):
     if city is not True:
         x, z = absolute(city or None, x, z)
-    return round(696 + x * SCALE), round(600 - z * SCALE)
+    return round(CENTER_X + x * SCALE), round(CENTER_Y - z * SCALE)
 
 
 def unproject(u, v):
-    return (u - 696) / SCALE, (600 - v) / SCALE
+    return (u - CENTER_X) / SCALE, (CENTER_Y - v) / SCALE
 
 
 def roads():
-    for street in winter_village.ROADS:
+    yield from riverlands.ROADS
+    yield from reach.ROADS
+    yield from southern.ROADS
+    for street in (*winter_village.ROADS, *northlands.ROADS, *far_north.ROADS):
         yield tuple(absolute(winterfell, *p) for p in street)
+    yield ((-78, 78), (-78, 110))
     yield from BYPASSES
     yield from TRAILS
     yield ((-78, -78), (78, -78), (78, 78), (-78, 78), (-78, -78))
@@ -56,16 +68,20 @@ def roads():
     yield ((0, 110), (0, forest_trail.OFFSET), SITES[MAP_NAME])
     yield ((78, 0), (dragon_pit.CENTERS[-1], 0))
     for r in ROUTES:
-        x, z = r.xy(0, 78)
+        yield r.approach_path
+        x, z = r.approach_path[-1]
         yield (
-            ((x, z + r.shift), r.origin, absolute(r, *r.xy(0, 15)))
+            ((x, z), r.origin, absolute(r, *r.xy(0, 15)))
             if hasattr(r.castle, "ROADS")
-            else ((x, z + r.shift), r.origin)
+            else ((x, z), r.origin)
         )
         for path in getattr(r.castle, "ROADS", ()):
             yield tuple(absolute(r, *r.xy(*p)) for p in path)
         yield (absolute(r, *r.xy(0, -44)), YARDS[r.NAME])
-    yield ((ORIGIN[winterfell][0], 138), YARDS[winterfell.NAME])
+    yield (
+        (ORIGIN[winterfell][0], north_road.OFFSET + north_road.ARENA_Z),
+        YARDS[winterfell.NAME],
+    )
 
 
 ROADS = tuple(roads())
@@ -160,19 +176,19 @@ def draw_map():
     for i in range(6000):
         x, y = rng.randrange(WIDTH), rng.randrange(HEIGHT)
         pen.line((x, y, x + rng.randrange(2, 15), y), "#182e3a")
-    for x in range(-300, 350, 50):
-        line(((x, -260), (x, 320)), "#213642", 1)
-    for z in range(-250, 330, 50):
-        line(((-400, z), (400, z)), "#213642", 1)
+    for x in range(-650, 700, 50):
+        line(((x, -500), (x, 750)), "#213642", 1)
+    for z in range(-500, 800, 50):
+        line(((-650, z), (650, z)), "#213642", 1)
     for path in TRAILS:
         line(path, "#32474b", 34)
         line(path, "#536251", 22)
 
     for x, z, rx, rz, tint in [
         (*ORIGIN[winterfell], 86, 70, "#526979"),
-        (0, 175, 40, 39, "#354c46"),
+        (0, forest_trail.OFFSET, 40, 39, "#354c46"),
         (0, 0, 116, 117, "#374b48"),
-        (176, 0, 88, 27, "#423a41"),
+        (dragon_pit.CENTER + 48, 0, 88, 27, "#423a41"),
         *[(x, z, 35, 32, "#344749") for x, z in (r.origin for r in ROUTES)],
         *[(x, z, w * 2.8, w * 1.3, "#34434a") for x, z, h, w, *_ in RANGES],
     ]:
@@ -192,6 +208,36 @@ def draw_map():
                     project(x + rx * radius * cos(a), z + rz * radius * sin(a))
                 )
             pen.polygon(points, ("#182f39", "#264047", tint)[j], outline="#47616a")
+    for i, j in far_north.LAND:
+        area(*absolute(winterfell, i * 12 + 6, j * 12 + 6), 12, 12, "#839eaf")
+    for x, z, h in far_north.PINES:
+        u, v = project(x, z, winterfell)
+        pen.polygon([(u - 3, v + 2), (u, v - 4), (u + 3, v + 2)], "#315061")
+    for x, z, h in far_north.PEAKS:
+        u, v = project(x, z, winterfell)
+        pen.polygon(
+            [(u - 13, v + 6), (u, v - 14), (u + 13, v + 6)], "#effaff", "#495a73"
+        )
+    area(*absolute(winterfell, 0, far_north.WALL), 240, 16, "#bcecff")
+    for i, j in sorted(northlands.LAND):
+        size = northlands.CELL
+        x, z = absolute(winterfell, (i + 0.5) * size, (j + 0.5) * size)
+        area(
+            x,
+            z,
+            size,
+            size,
+            "#496752" if j < -19 else "#526c6c" if j < -14 else "#7594a2",
+        )
+    for x, z, h in northlands.PINES:
+        u, v = project(x, z, winterfell)
+        pen.polygon(
+            [(u - 3, v + 2), (u, v - h * 0.44), (u + 3, v + 2)],
+            "#254a40" if z < -170 else "#3b5d63",
+        )
+    line([absolute(winterfell, x, z) for x, z in northlands.ICE], "#91d2e1", 8)
+    area(-152, 102, 176, 4, "#587451")
+    area(-77, 95, 26, 10, "#587451")
     for r, (x, z) in ORIGIN.items():
         if r in ROUTES:
             for l, s, h, n in r.land:
@@ -201,6 +247,43 @@ def draw_map():
         else:
             size = 182 if r is kings_landing else 120 if r else 60
             area(x, z, size, size, "#435354" if r is not winterfell else "#6e8290")
+    line(((0, 90), (0, forest_trail.OFFSET)), "#385c43", 32)
+    line(((0, 110), (ORIGIN[winterfell][0], 110), ORIGIN[winterfell]), "#53696c", 22)
+    for side in (-1, 1):
+        for z in range(126, int(forest_trail.OFFSET) - 35, 9):
+            x, y = project(side * 10, z)
+            pen.polygon([(x - 3, y + 3), (x, y - 4), (x + 3, y + 3)], "#699267")
+        for z in range(124, north_road.OFFSET - 68, 9):
+            x, y = project(-north_road.WEST + side * 7, z)
+            pen.polygon([(x - 3, y + 3), (x, y - 4), (x + 3, y + 3)], "#a4bfbc")
+    for i, j in sorted(hinterland.TILES):
+        size = hinterland.CELL
+        area(
+            (i + 0.5) * size,
+            (j + 0.5) * size,
+            size,
+            size,
+            "#325948" if j >= 0 else "#635c3d",
+        )
+    for i, j in southern.LAND:
+        area(10 * i + 5, 10 * j + 5, 10, 10, "#c58e52")
+    for u, r in southern.ISLES:
+        area(u, -158, 2 * r, 2 * r, "#60657a")
+    for x, z in southern.VILLAGES.values():
+        area(x, z, 10, 10, "#ffdf94")
+    for i, j in reach.LAND:
+        area(10 * i + 5, 10 * j + 5, 10, 10, "#63864a" if j >= -24 else "#827863")
+    for x, z in reach.FIELDS:
+        area(x, z, 18, 18, "#c7a450")
+    area(*reach.BEACON, 8, 8, "#ffe9b0")
+    for x, z in riverlands.WATER:
+        area(x, z, 2, 2, "#448aa3")
+    for x, z in riverlands.VILLAGES.values():
+        area(x, z, 8, 8, "#c3a77b")
+    for x, z, h in hinterland.TREES:
+        u, v = project(x, z)
+        tint = "#598462" if z > 0 else "#968052"
+        pen.polygon([(u - 3, v + 2), (u, v - h * 0.4), (u + 3, v + 2)], tint)
     for l, s, r, n in WOODS:
         area((l + r) / 2, (s + n) / 2, r - l, n - s, "#315947" if s > 0 else "#78604b")
     for x, z, length, vertical in RIVERS:
@@ -227,7 +310,7 @@ def draw_map():
     for x, z, h, w, t, base, rock, cap in RANGES:
         for i in range(-2, 3):
             u, v = project(x + i * w * 0.77, z)
-            radius = w * 1.4
+            radius = w * 0.8
             for j, tint in enumerate((base, rock, cap)):
                 r = radius * (1 - 0.29 * j)
                 pen.polygon(
@@ -241,7 +324,7 @@ def draw_map():
     u, v = project(a, b)
     pen.ellipse((u - 10, v - 10, u + 10, v + 10), "#ff762f", "#ffcd81", 2)
     pen.text(
-        (u, v - 122),
+        (u, v - 71),
         dragonstone.NAME.upper(),
         font=font(27),
         anchor="mm",
@@ -251,10 +334,52 @@ def draw_map():
     )
     for x in dragon_pit.CENTERS:
         u, v = project(x, 0)
-        pen.ellipse((u - 39, v - 39, u + 39, v + 39), "#584743", "#8b746b", 3)
-    for tint, width in (("#162026", 15), ("#c0c7bf", 8), ("#818e90", 4)):
+        pen.ellipse((u - 21, v - 21, u + 21, v + 21), "#584743", "#8b746b", 3)
+    for tint, width in (("#162026", 9), ("#c0c7bf", 5), ("#818e90", 2)):
         for path in ROADS:
             line(path, tint, width)
+    for name, (x, z) in far_north.CAMPS.items():
+        u, v = project(x, z, winterfell)
+        area(*absolute(winterfell, x, z), 11, 11, "#ffbd68")
+        pen.text(
+            (u, v - 15),
+            name,
+            font=font(14),
+            anchor="mm",
+            fill="#ffde99",
+            stroke_width=2,
+            stroke_fill="#1b2833",
+        )
+    for x, z in (*far_north.RUINS, far_north.CASTLE):
+        area(*absolute(winterfell, x, z), 12, 12, "#242938")
+    for title, x, z in (
+        ("CASTLE BLACK", 16, 140),
+        ("THE WALL", -112, 168),
+        ("BEYOND THE WALL", 102, 232),
+    ):
+        pen.text(
+            project(x, z, winterfell),
+            title,
+            font=font(18),
+            anchor="lm",
+            fill="#f3fcff",
+            stroke_width=3,
+            stroke_fill="#152431",
+        )
+    for name, (x, z) in northlands.VILLAGES.items():
+        u, v = project(x, z, winterfell)
+        pen.rectangle((u - 6, v - 3, u + 6, v + 6), "#ffda92", "#2a2831", 2)
+        pen.polygon([(u - 8, v - 3), (u, v - 10), (u + 8, v - 3)], "#d98658", "#2a2831")
+        west = x < 0
+        pen.text(
+            (u + (-12 if west else 12), v),
+            name,
+            font=font(16),
+            anchor="rm" if west else "lm",
+            fill="#ffe3af",
+            stroke_width=3,
+            stroke_fill="#132635",
+        )
     for name, (x, z) in CAMPS.items():
         u, v = project(x, z)
         pen.polygon(
@@ -274,6 +399,27 @@ def draw_map():
         pen.ellipse((u - 15, v - 15, u + 15, v + 15), "#152432", "#ffc96a", 4)
         for s in (-1, 1):
             pen.line((u - 7, v + s * 7, u + 7, v - s * 7), "#ffc96a", 3)
+    for name, (x, z) in (riverlands.SITES | reach.SITES | southern.SITES).items():
+        u, v = project(x, z)
+        area(x, z, 13, 13, "#ffdb94")
+        pen.text(
+            (u, v - 17),
+            name.upper(),
+            font=font(15),
+            anchor="mm",
+            fill="#ffdb94",
+            stroke_width=2,
+            stroke_fill="#162834",
+        )
+    pen.text(
+        project(-150, 31),
+        "GODS EYE",
+        font=font(12),
+        anchor="mm",
+        fill="#dceffe",
+        stroke_width=2,
+        stroke_fill="#153443",
+    )
     for name, (x, z) in SITES.items():
         u, v = project(x, z)
         pen.ellipse((u - 17, v - 17, u + 17, v + 17), "#162834", "#f2edde", 4)
@@ -283,6 +429,9 @@ def draw_map():
         dy = -27 if name == dragon_pit.NAME else 0
         if x == 0:
             dx = 30
+        if name == MAP_NAME:
+            dy = 0
+            dx = 128
         if name == kings_landing.NAME:
             dy = -35
             dx = 0
@@ -290,12 +439,16 @@ def draw_map():
             (u + dx, v + dy),
             name.upper(),
             font=font(27),
-            anchor="mm" if name == kings_landing.NAME else "rm" if dx < 0 else "lm",
+            anchor="mm"
+            if name in (kings_landing.NAME, MAP_NAME)
+            else "rm"
+            if dx < 0
+            else "lm",
             fill="#fff7df",
             stroke_width=5,
             stroke_fill="#10202b",
         )
     pen.text((45, 36), "THE REALMS", font=font(37), fill="#f6cd7b")
     pen.text((45, 88), "NORTH  ^", font=font(21), fill="#99b0bc")
-    pen.text((45, 1024), "X   TRAINING ARENA", font=font(23), fill="#ffc96a")
+    pen.text((45, HEIGHT - 56), "X   TRAINING ARENA", font=font(23), fill="#ffc96a")
     return image.convert("RGBA")
