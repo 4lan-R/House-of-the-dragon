@@ -13,6 +13,12 @@ from game.systems.dragon_school import register_dragon
 from game.world.dragon_pit import SIZES
 
 
+ALTITUDE_CAP = 26
+FIRE_STANDOFF = 6.5
+FIRE_MIN_STANDOFF = 5.5
+FIRE_MAX_STANDOFF = 7.5
+
+
 class DenDragon:
     def __init__(self, world, position, obstacles):
         self.roost = Vec3(*position)
@@ -81,6 +87,8 @@ class DenDragon:
 
     def move_to(self, goal, dt, airborne):
         d = self.dragon
+        if airborne:
+            goal = Vec3(goal.x, min(goal.y, ALTITUDE_CAP), goal.z)
         delta = goal - d.position
         distance = delta.length()
         if distance < 0.001:
@@ -96,21 +104,32 @@ class DenDragon:
         old = d.position
         delta = target - old
         distance = delta.length()
+        horizontal = hypot(delta.x, delta.z)
         # Leave the low arch via the open shelf before unfolding the wings.
         if (
             d.y == 0
             and d.x > 58
-            and (target.y > 4 or target.x < 52 or abs(target.z) > 5)
+            and target.y < 9
+            and (target.x < 52 or abs(target.z) > 5)
         ):
             self.move_to(Vec3(56, 0, 0), dt, False)
         elif d.y > 0 or target.y > 4 or target.x < 52:
-            if distance > 5:
-                goal = target - delta.normalized() * 4.5
-                # Stay above the roof and the surrounding pinnacles.
-                minimum = 24 if goal.x > 59 or goal.x < 51 or abs(goal.z) > 14 else 2
-                goal.y = max(minimum, goal.y)
-                if d.y < minimum - 1 and minimum == 24:
-                    goal = Vec3(d.x, minimum, d.z)
+            if horizontal > FIRE_MAX_STANDOFF:
+                direction = delta.normalized()
+                goal = target - direction * FIRE_STANDOFF
+            elif horizontal < FIRE_MIN_STANDOFF and horizontal > 0.001:
+                direction = delta.normalized()
+                goal = d.position - direction * FIRE_STANDOFF
+            elif horizontal <= 0.001:
+                goal = d.position
+            else:
+                goal = d.position
+            # Match the target altitude while staying below the den ceiling.
+            goal.y = min(ALTITUDE_CAP, max(2, target.y))
+            # Stay above the roof and the surrounding pinnacles.
+            if goal.x > 59 or goal.x < 51 or abs(goal.z) > 14:
+                goal.y = max(24, goal.y)
+            if goal != d.position:
                 self.move_to(goal, dt, True)
         elif distance > 3.4:
             goal = target - delta.normalized() * 3.2
@@ -124,7 +143,7 @@ class DenDragon:
         d.pose(self.time, -1, 0, dt, flight=spread)
         d.step(0 if spread else (d.position - old).length(), dt)
         d.flying_pose(self.time, spread, 1, 0)
-        if distance > FIRE_RANGE or abs(delta.y) > 4:
+        if horizontal > FIRE_RANGE:
             self.threat = None
             return
         if not self.threat:
@@ -163,11 +182,17 @@ class DenDragon:
         self.time += dt
         body = player.body if player and player.health else None
         distance = (body.position - d.position).length() if body else float("inf")
+        horizontal = (
+            hypot(body.x - d.x, body.z - d.z) if body else float("inf")
+        )
         # Give chase on sight, then allow the player to outrun the dragon.
-        near = distance < (38 if self.chasing else 14)
+        near = horizontal < (38 if self.chasing else 14)
         if body and d.y < 5 and d.x > 60 and not self.chasing:
             near = (
-                near and (abs(body.z) < 5 or body.x < 60) and body.x < 74 and body.y < 9
+                near
+                and (abs(body.z) < 5 or body.x < 60)
+                and body.x < 74
+                and (body.y < 9 or body.y > 24)
             )
         if not d.hp:
             self.chasing = self.returning = False

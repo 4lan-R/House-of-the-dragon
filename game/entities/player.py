@@ -1,4 +1,4 @@
-from math import atan2, cos, degrees, hypot, radians, sin
+from math import atan2, cos, degrees, exp, hypot, radians, sin
 
 from game.core import settings
 from game.core.input import Controls
@@ -94,6 +94,54 @@ class Player:
         player = self.body
         if player.mount:
             player.mount.prompt = max(0, player.mount.prompt - dt)
+            horse = player.mount
+            forward = controls.forward
+            if forward:
+                target = (
+                    (
+                        settings.HORSE_RUN_SPEED
+                        if controls.running
+                        else settings.HORSE_WALK_SPEED
+                    )
+                    if forward > 0
+                    else (
+                        -settings.HORSE_REVERSE_RUN_SPEED
+                        if controls.running
+                        else -settings.HORSE_REVERSE_WALK_SPEED
+                    )
+                )
+            else:
+                target = 0
+            if target and not horse.speed:
+                horse.speed = target
+            else:
+                acceleration = 60 if target else 10
+                blend = 1 - exp(-acceleration * dt)
+                horse.speed += (target - horse.speed) * blend
+            player.rotation_y = yaw % 360
+            distance = horse.speed * dt
+            if distance:
+                angle = radians(player.rotation_y)
+                dx, dz = distance * sin(angle), distance * cos(angle)
+                if self.can_move(player.x + dx, player.z):
+                    player.x += dx
+                if self.can_move(player.x, player.z + dz):
+                    player.z += dz
+            self.recovery_delay = max(0, self.recovery_delay - dt)
+            if not self.recovery_delay:
+                self.stamina = min(
+                    settings.MAX_STAMINA,
+                    self.stamina + settings.STAMINA_RECOVERY * dt,
+                )
+                if self.stamina >= settings.MAX_STAMINA * 0.25:
+                    self.exhausted = False
+            self.speed_y -= GRAVITY * dt
+            floor, ceiling = self.collisions.clearance(player.x, player.z, player.y)
+            next_y = player.y + self.speed_y * dt
+            player.y = max(floor, min(next_y, ceiling))
+            if next_y <= floor or next_y >= ceiling:
+                self.speed_y = 0
+            return
         a, b = controls.right, controls.forward
         s, c = sin(radians(yaw)), cos(radians(yaw))
         dx, dz = a * c + b * s, b * c - a * s
@@ -106,7 +154,10 @@ class Player:
             step = dt * speed / hypot(dx, dz)
             start_x, start_z = player.x, player.z
             heading = degrees(atan2(dx, dz))
-            player.rotation_y = heading
+            error = (heading - player.rotation_y + 180) % 360 - 180
+            # Character turns smoothly, but camera/mouse input stays direct.
+            blend = 1 - exp(-14 * dt)
+            player.rotation_y = (player.rotation_y + error * blend) % 360
             if self.can_move(player.x + dx * step, player.z):
                 player.x += dx * step
             if self.can_move(player.x, player.z + dz * step):

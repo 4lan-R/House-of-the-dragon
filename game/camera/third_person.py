@@ -38,9 +38,13 @@ class ThirdPersonCamera:
         # The character pivot is at the feet. Track the torso as it tips over.
         self.follow(body.position + body.up * 0.85 - Vec3(0, 0.95, 0), dt)
 
-    def look(self, x: float, y: float) -> None:
-        self.yaw = (self.yaw + x * MOUSE_SENSITIVITY) % 360
-        self.pitch = max(2, min(70, self.pitch - y * MOUSE_SENSITIVITY))
+    def look(self, x: float, y: float, dt: float = 1 / 60) -> None:
+        del dt
+        deadzone = 0.002
+        if abs(x) > deadzone:
+            self.yaw = (self.yaw + x * MOUSE_SENSITIVITY) % 360
+        if abs(y) > deadzone:
+            self.pitch = max(2, min(70, self.pitch - y * MOUSE_SENSITIVITY))
 
     def track(self, heading: float, delta: Vec3, dt: float):
         blend = 1 - exp(-12 * dt)

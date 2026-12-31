@@ -51,6 +51,8 @@ def run():
             )
             assert p.mount is h, (h.position, w.clearance(h.x, h.z, 0))
             g.tick(Controls(), 0.04)
+            assert p.left_leg.model.getP() == 28
+            assert p.right_leg.model.getP() == 28
             g.input("e")
             assert not g.hud.mount_panel.enabled
             assert not p.mount, p.position
@@ -66,7 +68,7 @@ def run():
     g.player.stamina = 0
     g.player.exhausted = True
     g.tick(Controls(forward=1, running=True), 0.04)
-    assert p.x < -HANDOFF + 9.51 and g.player.stamina > 0
+    assert p.x < -HANDOFF + 9.9 and g.player.stamina > 0
     for _ in range(35):
         g.tick(Controls(forward=1, running=True), 0.04)
     assert g.level.district is ROUTES[0] and p.mount is h

@@ -200,6 +200,7 @@ class Horse(Entity):
         self.coat = coat
         self.hp = self.max_hp = breed.health
         self.phase = 0
+        self.speed = 0
         self.hooves = []
         for side in (-1, 1):
             for end in (-1, 1):

@@ -4,6 +4,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock
 
+from game.core.game import simulation_steps
 from game.core.data import load_data
 from game.entities.character.roster import LORD_BUILDS
 from game.entities.character.style import appearance
@@ -17,6 +18,13 @@ from game.world.weather import RAIN, SNOW
 
 
 class WorldCatalogTests(unittest.TestCase):
+    def test_frame_time_is_split_into_safe_steps(self):
+        steps = list(simulation_steps(0.1))
+        self.assertAlmostEqual(sum(steps), 0.1)
+        self.assertTrue(all(0 < step <= 0.04 for step in steps))
+        self.assertAlmostEqual(sum(simulation_steps(0.25)), 0.25)
+        self.assertEqual(list(simulation_steps(-1)), [])
+
     def test_links_match_maps_and_reverse(self):
         self.assertEqual(set(WORLDS), set(EXITS))
         for source, links in EXITS.items():

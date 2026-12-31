@@ -55,16 +55,21 @@ class Riding:
         self.home = self.level = city
         self.dragon = city.school.player_dragon
         self.bar = next(b for b in city.bars if b.npc is self.dragon)
-        # Leave just enough space to clear the tallest tower and its flag.
-        self.ceiling = 2 + max(
-            bounds[1][1]
-            for item, bounds in city.obstacles
-            if item.name in ("tower", "roof", "house", "cottage")
-        )
+        self.ceiling = self.flight_ceiling(city)
         self.active = False
         self.attacks = DragonCombat(self.dragon)
         self.energy = self.dragon.stats.stamina
         self.tired = False
+
+    @staticmethod
+    def flight_ceiling(level):
+        buildings = [
+            bounds[1][1]
+            for item, bounds in level.obstacles
+            if item.name in ("tower", "roof", "house", "cottage")
+        ]
+        # Leave enough space to clear the tallest tower and its flag.
+        return 2 + max(buildings, default=30)
 
     def transfer(self, level):
         if level is self.level:
@@ -80,6 +85,7 @@ class Riding:
         level.obstacles.append((d, d.hitbox))
         level.bars.append(self.bar)
         self.level = level
+        self.ceiling = self.flight_ceiling(level)
 
     def reset(self):
         d = self.dragon
@@ -356,7 +362,7 @@ class Riding:
         d = self.dragon
         self.time += dt
         self.warning = max(0, self.warning - dt)
-        g.view.look(c.look_x, c.look_y)
+        g.view.look(c.look_x, c.look_y, dt)
         if self.phase == "perched" and c.ascend:
             self.input(g, "space")
         self.boosting = (

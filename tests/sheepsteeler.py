@@ -1,5 +1,6 @@
 """Offscreen checks for Sheepsteeler's den, landing and combat."""
 
+from math import hypot
 from types import SimpleNamespace
 
 from ursina import Ursina, Vec3
@@ -65,6 +66,17 @@ def check_den(game):
     game.tick(Controls(), 0.04)
     assert wild.threat
 
+    wild.reset()
+    game.player.body.position = Vec3(56, 60, 0)
+    for _ in range(50):
+        wild.tick(0.05, game.player, game.combat.damage)
+    assert d.y <= 26
+    standoff = hypot(d.x - game.player.body.x, d.z - game.player.body.z)
+    assert 5.5 <= standoff <= 7.5, (
+        standoff,
+        d.position,
+        game.player.body.position,
+    )
     wild.reset()
     wild.patrol = 10
     wild.tick(0.04, None, None)

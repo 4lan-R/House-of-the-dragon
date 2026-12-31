@@ -5,7 +5,7 @@ from ursina import Entity, Vec3, color, scene, time, window
 from game.core.audio import WorldAudio
 from game.core.input import Controls, handle_input, read_controls
 from game.core.level import Level
-from game.core.settings import MAX_DT
+from game.core.settings import MAX_DT, MAX_FRAME_TIME
 from game.entities.character.defeat import Defeat
 from game.entities.character.dragon_defeat import DragonDefeat
 from game.entities.embers import Embers
@@ -28,6 +28,14 @@ from game.world.layout import ARENA_CENTER
 from game.world.terrain import ground
 from game.world.travel import crossing, flight_crossing
 from game.world.world import RidgeStream
+
+
+def simulation_steps(dt: float):
+    remaining = min(max(0, dt), MAX_FRAME_TIME)
+    while remaining > 1e-9:
+        step = min(MAX_DT, remaining)
+        yield step
+        remaining -= step
 
 
 class Game(Entity):
@@ -309,7 +317,20 @@ class Game(Entity):
         if self.prologue:
             self.prologue.advance(min(time.dt, 0.1))
             return
-        self.tick(read_controls(), time.dt)
+        controls = read_controls()
+        look_controls = controls
+        for index, dt in enumerate(simulation_steps(time.dt)):
+            if index:
+                look_controls = Controls(
+                    right=controls.right,
+                    forward=controls.forward,
+                    running=controls.running,
+                    look_x=0,
+                    look_y=0,
+                    ascend=controls.ascend,
+                    descend=controls.descend,
+                )
+            self.tick(look_controls, dt)
 
     def defeat_player(self, dt):
         body = self.player.body
@@ -390,7 +411,7 @@ class Game(Entity):
             self.hud.defeat.enabled = fall.settled
             return
         if self.target is None:
-            self.view.look(controls.look_x, controls.look_y)
+            self.view.look(controls.look_x, controls.look_y, dt)
         jumping = self.player.body in self.combat.damage.jumps
         if not jumping:
             self.player.move(controls, self.heading(), dt)

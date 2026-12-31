@@ -48,6 +48,7 @@ class Motion:
 
     def update(self, combat, dt):
         body, gear = self.body, self.gear
+        mounted = body.mount is not None
         if getattr(body, "dormant", False) and not self.needs_pose:
             return
         hero = body is combat.player.body
@@ -90,8 +91,8 @@ class Motion:
         self.air += (float(airborne) - self.air) * blend
         self.land *= exp(-12 * dt)
         self.phase += min(21, speed * (5.8 if patrol else 4.1)) * dt * (1 - self.air)
-        walk = hypot(self.forward, self.side) * (1 - self.air)
-        step = sin(self.phase) * (1 - self.air)
+        walk = 0 if mounted else hypot(self.forward, self.side) * (1 - self.air)
+        step = 0 if mounted else sin(self.phase) * (1 - self.air)
         run = ease((speed - 4) / 3)
         breath = sin(self.clock * 2.6)
         hit = sin(combat.damage.recoil.get(body, (None, 0))[1] * (pi / cfg.RECOIL_TIME))
@@ -133,7 +134,9 @@ class Motion:
             - 14 * hit
             + 9 * self.land
         )
-        bob = 0.012 * breath + (0.032 + 0.021 * run) * walk * cos(2 * self.phase)
+        bob = 0.012 * breath
+        if not mounted:
+            bob += (0.032 + 0.021 * run) * walk * cos(2 * self.phase)
         bob -= 0.19 * evade + 0.09 * self.land + 0.045 * hit + 0.035 * (brace + wind)
         shift = 0.026 * step * walk + 0.08 * cut * (-1 if style == 1 else 1)
         chest = Vec3(shift, bob, 0.009 * lean)
@@ -156,6 +159,9 @@ class Motion:
         swing = 21 * step * self.forward
         left = -swing * (1 - brace) - 14 * self.air - 18 * cut
         right = swing - 18 * self.air - 10 * brace
+        if mounted:
+            left = -24
+            right = -24
         if bow:
             right = -15 - 60 * draw - body.right_arm.rotation_x
             left = -75 * draw

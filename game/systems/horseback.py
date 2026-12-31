@@ -20,6 +20,7 @@ def stock(level):
 
 def park(horse, level, x, z, yaw, floor=0):
     horse.enabled = True
+    horse.speed = 0
     horse.parent = level.scenery
     horse.position = (x, floor + horse.breed.saddle, z)
     horse.rotation = (0, yaw, 0)
@@ -82,6 +83,7 @@ def toggle(game, horse=None):
     if horse is None or not world.walkable(horse.x, horse.z, body.y, ignore=horse):
         return
     world.horses.remove(horse)
+    horse.speed = 0
     body.position = (horse.x, horse.y - horse.breed.saddle, horse.z)
     body.rotation_y = horse.rotation_y
     game.view.yaw = horse.rotation_y
