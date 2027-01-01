@@ -66,7 +66,10 @@ class RidgeStream:
                     voxel(vertices, triangles, colors, *block)
                 mesh = Mesh(vertices=vertices, triangles=triangles, colors=colors)
                 self.visible[tile] = Entity(
-                    parent=level.world, model=mesh, double_sided=True
+                    add_to_scene_entities=False,
+                    parent=level.world,
+                    model=mesh,
+                    double_sided=True,
                 )
             item = self.visible[tile]
             item.parent = level.world
@@ -75,33 +78,50 @@ class RidgeStream:
 
 def build(city=None) -> tuple[Entity, list]:
     rng = Random(TERRAIN_SEED)
-    vertices, triangles, colors = [], [], []
-    boxes = None
+    # Keep ground in separate meshes so the renderer can discard whole
+    # tiles outside the view, even when a road crosses a district boundary.
+    tiles = {}
 
-    def block(x, y, z, w, h, d, tint):
-        if boxes is not None:
-            boxes.append(((x - w / 2, x + w / 2), (y, y + h), (z - d / 2, z + d / 2)))
-        voxel(vertices, triangles, colors, x, y, z, w, h, d, tint)
+    def terrain(x, y, z, w, h, d, tint):
+        key = round(x / 48), round(z / 48)
+        if key not in tiles:
+            tiles[key] = ([], [], [])
+        voxel(*tiles[key], x, y, z, w, h, d, tint)
 
     spec = WORLDS[city]
     if city is kings_landing:
-        ocean.coast(block)
-    spec.floor(block, rng)
-    world = Entity(
-        model=Mesh(vertices=vertices, triangles=triangles, colors=colors),
-        double_sided=True,
-    )
+        ocean.coast(terrain)
+    spec.floor(terrain, rng)
+    world = Entity(add_to_scene_entities=False)
+    for points, faces, tints in tiles.values():
+        Entity(
+            parent=world,
+            add_to_scene_entities=False,
+            model=Mesh(vertices=points, triangles=faces, colors=tints),
+            double_sided=True,
+        )
+    tiles.clear()
     if city is kings_landing:
         ocean.Ocean(world)
     obstacles = []
     boxes = []
     vertices, triangles, colors = [], [], []
 
+    def block(x, y, z, w, h, d, tint):
+        boxes.append(((x - w / 2, x + w / 2), (y, y + h), (z - d / 2, z + d / 2)))
+        voxel(vertices, triangles, colors, x, y, z, w, h, d, tint)
+
     def finish(kind):
         nonlocal vertices, triangles, colors, boxes
         bounds = tuple((min(axis), max(axis)) for axis in zip(*vertices))
         mesh = Mesh(vertices=vertices, triangles=triangles, colors=colors)
-        item = Entity(parent=world, model=mesh, name=kind, double_sided=True)
+        item = Entity(
+            add_to_scene_entities=False,
+            parent=world,
+            model=mesh,
+            name=kind,
+            double_sided=True,
+        )
         item.boxes = boxes
         boxes = []
         item.opacity = 1.0

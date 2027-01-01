@@ -47,8 +47,9 @@ class EnemyHealth:
             self.height = 2.43 if npc.shield else 2.15
             if getattr(npc, "knight", False):
                 self.height = 3.4
-        self.anchor = Entity()
+        self.anchor = Entity(add_to_scene_entities=False)
         self.marker = Entity(
+            add_to_scene_entities=False,
             parent=self.anchor,
             model="quad",
             y=0.28,
@@ -64,6 +65,7 @@ class EnemyHealth:
             (0.033, 0.108, -0.012, "#302130"),
         ):
             Entity(
+                add_to_scene_entities=False,
                 parent=self.anchor,
                 model="quad",
                 z=z,
@@ -73,13 +75,20 @@ class EnemyHealth:
         self.trail = self.layer("#ffcb69", -0.018)
         self.fill = self.layer("#ee4152", -0.024)
         self.shine = Entity(
-            parent=self.fill, model="quad", x=0.5, y=0.35, z=-0.006, scale=(1, 0.25)
+            add_to_scene_entities=False,
+            parent=self.fill,
+            model="quad",
+            x=0.5,
+            y=0.35,
+            z=-0.006,
+            scale=(1, 0.25),
         )
         self.waiting = None
         self.reset()
 
     def layer(self, tint, z):
         return Entity(
+            add_to_scene_entities=False,
             parent=self.anchor,
             model="quad",
             origin=(-0.5, 0),
@@ -99,13 +108,15 @@ class EnemyHealth:
             self.waiting = waiting
             self.fill.color = color.hex("#88879b" if waiting else "#e53c50")
             self.shine.color = color.hex("#cac5d2" if waiting else "#ff9290")
-        self.anchor.enabled = npc.enabled and npc.hp > 0 and npc.opacity > 0.5
-        if not self.anchor.enabled:
-            return
-        if self.dragon and (
-            not npc.boxes or (camera.world_position - npc.world_position).length() > 32
-        ):
-            self.anchor.enabled = False
+        visible = npc.enabled and npc.hp > 0 and npc.opacity > 0.5
+        if visible and self.dragon:
+            visible = (
+                bool(npc.boxes)
+                and (camera.world_position - npc.world_position).length() <= 32
+            )
+        if self.anchor.enabled != visible:
+            self.anchor.enabled = visible
+        if not visible:
             return
         if hasattr(npc, "steed"):
             self.height = 3.4 if npc.mount else 2.15

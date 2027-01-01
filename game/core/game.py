@@ -1,6 +1,6 @@
 from math import atan2, degrees, exp
 
-from ursina import Entity, Vec3, color, scene, time, window
+from ursina import Entity, Vec3, camera, color, scene, time, window
 
 from game.core.audio import WorldAudio
 from game.core.input import Controls, handle_input, read_controls
@@ -140,6 +140,13 @@ class Game(Entity):
         if not walking:
             self.reset()
 
+    def apply_fog(self):
+        scene.fog_density = self.fog
+        # Cull distant regions beyond the opaque fog, retaining room for flight.
+        far = max(100, round(self.fog[1]) + 12)
+        if camera.clip_plane_far != far:
+            camera.clip_plane_far = far
+
     def atmosphere(self, dt):
         # Exponential easing also handles a U-turn during a transition.
         weight = 1 - exp(-dt * 1.45)
@@ -162,7 +169,7 @@ class Game(Entity):
         if mist and not airborne:
             target = (target[0] - 16 * mist, target[1] - 19 * mist)
         self.fog = tuple(a + (b - a) * weight for a, b in zip(self.fog, target))
-        scene.fog_density = self.fog
+        self.apply_fog()
         # Old precipitation stays centered on the traveler as it fades.
         for other in self.regions.values():
             weather = other.weather
@@ -237,7 +244,7 @@ class Game(Entity):
         self.sky = self.sky_target
         self.fog = self.level.spec.fog
         window.color = scene.fog_color = self.sky
-        scene.fog_density = self.fog
+        self.apply_fog()
         if self.ride:
             self.ride.reset()
             self.player.body.rotation = (0, 0, 0)

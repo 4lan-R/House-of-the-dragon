@@ -1,6 +1,7 @@
 import unittest
+from types import SimpleNamespace
 
-from game.camera.occlusion import entry
+from game.camera.occlusion import camera_limit, entry
 from game.systems.collision import CollisionWorld
 from game.world.layout import EMBERS, LIMIT, SPAWN
 from game.world.terrain import ground
@@ -25,6 +26,18 @@ class WorldTests(unittest.TestCase):
         self.assertFalse(walkable(0, 6, 0))
         self.assertTrue(walkable(0, 6, 1))
         self.assertTrue(walkable(0, 5, 1))
+
+    def test_camera_uses_live_bounds_and_restores_distant_fades(self):
+        near = ((-1, 1), (-1, 1), (1, 2))
+        far = ((-1, 1), (-1, 1), (100, 101))
+        item = SimpleNamespace(enabled=True, opacity=1.0, hitbox=near, boxes=[near])
+        obstacles = [(item, far)]
+        camera_limit(obstacles, (0, 0, 0), (0, 0, 1), 8, 0.3)
+        self.assertEqual(item.alpha, 0.23)
+        item.hitbox = far
+        item.boxes = [far]
+        camera_limit(obstacles, (0, 0, 0), (0, 0, 1), 8, 0.3)
+        self.assertEqual(item.alpha, 1.0)
 
     def test_camera_probe(self):
         box = ((-1, 1), (-1, 1), (3, 4))

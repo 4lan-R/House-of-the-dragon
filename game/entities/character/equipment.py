@@ -30,6 +30,7 @@ def arm_sentry(body, *, archer=False, shield=False):
 
 def block(parent, position, scale, tint):
     return Entity(
+        add_to_scene_entities=False,
         parent=getattr(parent, "visual", parent),
         model="cube",
         position=position,
@@ -39,8 +40,8 @@ def block(parent, position, scale, tint):
 
 
 def grip_node(body, **kwargs):
-    grip = Entity(parent=body, **kwargs)
-    grip.visual = Entity(parent=grip)
+    grip = Entity(add_to_scene_entities=False, parent=body, **kwargs)
+    grip.visual = Entity(add_to_scene_entities=False, parent=grip)
     return grip
 
 

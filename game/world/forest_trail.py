@@ -40,6 +40,8 @@ def surface(city):
     from game.world.hinterland import woodland_ground
 
     def sample(x, z):
+        if city and max(abs(x), abs(z)) <= lower_ward.LIMIT:
+            return 0
         if city and (height := dragonstone.elevation(x, z)) is not None:
             return height
         if city and (bypass(x, z) or woodland_ground(x, z)):
@@ -50,8 +52,6 @@ def surface(city):
             return 0
         if city and x > 90:
             return dragon_pit.height(x, z)
-        if city and max(abs(x), abs(z)) <= lower_ward.LIMIT:
-            return 0
         if not city and max(abs(x), abs(z)) <= LIMIT:
             return ground(x, z)
         if on_path(city, x, z):

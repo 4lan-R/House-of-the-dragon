@@ -60,8 +60,14 @@ class Guard(Character):
         if knight:
             self.steed = self.mount = Horse(self, BREEDS[city], index % 3)
             self.sword.enabled = False
-            self.spear = Entity(parent=self, model=voxel_mesh(lance), double_sided=True)
+            self.spear = Entity(
+                add_to_scene_entities=False,
+                parent=self,
+                model=voxel_mesh(lance),
+                double_sided=True,
+            )
             self.helm = Entity(
+                add_to_scene_entities=False,
                 parent=self.mount,
                 model=voxel_mesh(lambda b: helm(b, outfit)),
                 double_sided=True,

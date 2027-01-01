@@ -19,11 +19,23 @@ def camera_limit(obstacles, focus, offset, length: float, dt: float) -> float:
     """Shorten the camera arm. Fade only geometry inside the minimum framing distance."""
     origin, direction = tuple(focus), tuple(offset)
     limit = length
+    # Reject distant boxes before the ray test. Previously faded objects still
+    # need to recover opacity when the camera turns away.
+    x, _, z = origin
+    reach = length + 0.16
+    left, right = x - reach, x + reach
+    back, front = z - reach, z + reach
     for item, bounds in obstacles:
+        bounds = getattr(item, "hitbox", bounds)
+        if item.opacity == 1.0 and (
+            bounds[0][1] < left
+            or bounds[0][0] > right
+            or bounds[2][1] < back
+            or bounds[2][0] > front
+        ):
+            continue
         if not item.enabled or getattr(item, "hp", 1) == 0:
             continue
-        if hasattr(item, "hitbox"):
-            bounds = item.hitbox
         target = 1.0
         if entry(bounds, origin, direction, length) is not None:
             hits = (entry(box, origin, direction, length) for box in item.boxes)

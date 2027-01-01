@@ -22,10 +22,14 @@ class Character(Entity):
         self.style = style
         self.mount = None
         self.head = Entity(
-            parent=self, model=instance(body.head(style)), double_sided=True
+            add_to_scene_entities=False,
+            parent=self,
+            model=instance(body.head(style)),
+            double_sided=True,
         )
         self.left_arm, self.right_arm = [
             Entity(
+                add_to_scene_entities=False,
                 parent=self,
                 position=(side * 0.36, 1, 0),
                 model=instance(body.arm(style.outfit, style.skin)),
@@ -34,11 +38,16 @@ class Character(Entity):
             for side in (-1, 1)
         ]
         self.left_hand, self.right_hand = [
-            Entity(parent=arm, position=(side * 0.04, -0.39, 0.12))
+            Entity(
+                add_to_scene_entities=False,
+                parent=arm,
+                position=(side * 0.04, -0.39, 0.12),
+            )
             for side, arm in ((-1, self.left_arm), (1, self.right_arm))
         ]
         self.left_leg, self.right_leg = [
             Entity(
+                add_to_scene_entities=False,
                 parent=self,
                 x=side * 0.15,
                 model=instance(body.leg(style.outfit)),

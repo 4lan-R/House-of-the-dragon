@@ -205,6 +205,7 @@ class Horse(Entity):
         for side in (-1, 1):
             for end in (-1, 1):
                 leg = Entity(
+                    add_to_scene_entities=False,
                     parent=self,
                     x=side * breed.width * 0.33,
                     z=end * breed.length * 0.35,
