@@ -1,13 +1,23 @@
 """Mounted attacks use the same flame stream and claw rig as pit dragons."""
 
 from dataclasses import dataclass
+from functools import partial
+from itertools import chain
 from math import ceil, cos, pi, radians, sin
 
 from ursina import Vec3
 
 from game.core.audio import play
+from game.entities.wyvern import Wyvern
 from game.entities.wyvern_style import VEGAAR_SCALE
-from game.systems.dragon_reactions import Threat, claw_offset, claw_trail
+from game.systems.dragon_reactions import (
+    Threat,
+    claw_offset,
+    claw_trail,
+    talon_offset,
+    talon_trail,
+    update_bounds,
+)
 from game.world.frontier import ROCKS, absolute
 
 
@@ -39,11 +49,12 @@ STATS["Vegaar"] = DragonStats(
 
 FIRE_COST = 20
 FIRE_REACH = 15
+RETALIATION_RANGE = 24
 CLAW_REACH = 3
 CLAW_TIME = 0.62
 
 
-def clip(level, start, line):
+def clip(level, start, line, on_hit=None, *, ignore=None):
     """Stop at terrain, streamed mountains, gates and solid props."""
     x, z = absolute(level.district, start.x, start.z)
     radius = line.length()
@@ -56,10 +67,15 @@ def clip(level, start, line):
     for i in range(1, steps + 1):
         step = line * (i / steps)
         p = start + step
-        if level.collisions.projectile_blocked(*p) or any(
+        if level.collisions.projectile_blocked(*p, ignore=ignore) or any(
             low <= p.y <= high and abs(step.x - a) <= w and abs(step.z - c) <= d
             for a, c, w, d, low, high in rocks
         ):
+            if on_hit:
+                for item in level.collisions.moving:
+                    if item.enabled and level.collisions.contains(item, p):
+                        on_hit(item)
+                        break
             return line * ((i - 1) / steps)
     return line
 
@@ -74,6 +90,32 @@ class DragonCombat:
         self.swipe = 0
         self.side = 1
         self.burn = {}
+        self.counters = {}
+
+    def disengage(self, dragon):
+        del self.counters[dragon]
+        dragon.chest.z = 0
+        for bit in (*dragon.fire, *dragon.embers):
+            bit.enabled = False
+
+    def counterattack(self, g, dt):
+        body = g.player.body
+        for dragon, threat in list(self.counters.items()):
+            if (
+                dragon not in g.level.collisions.moving
+                or not dragon.enabled
+                or not dragon.hp
+                or (body.position - dragon.position).length_squared()
+                > RETALIATION_RANGE**2
+            ):
+                self.disengage(dragon)
+                continue
+
+            trace = partial(clip, g.level, ignore=dragon)
+
+            if threat.tick(body, dt, counterfire=trace):
+                g.combat.damage.hurt_rider(threat.fire_damage(dt))
+            update_bounds(dragon)
 
     def stop(self):
         if self.firing:
@@ -126,7 +168,8 @@ class DragonCombat:
         if ride.phase not in ("perched", "air"):
             self.stop()
             self.swipe = 0
-            self.dragon.slash.y = 0
+            for foot in self.dragon.feet:
+                foot.retract()
             return
         if self.firing:
             duration = min(
@@ -151,23 +194,37 @@ class DragonCombat:
         d.head.rotation = (pitch * 0.58, yaw * 0.55, 0)
         d.jaw.rotation_x = 34
         mouth = self.jet.mouth()
+        burning = g.combat.damage.burning
+
+        def react(item):
+            if item is d:
+                return
+            if isinstance(item, Wyvern):
+                if item.hp and item not in self.counters:
+                    play("roar", item.position, rate=0.92)
+                    item.fire_recoil = 1.2
+                    self.counters[item] = Threat(item)
+            else:
+                burning.frighten(item)
+
         # A perched dragon can put its snout beyond a thin wall.
         origin = d.position + Vec3(0, 1, 0)
         if not g.combat.ai.clear_line(origin, mouth):
             g.combat.damage.burning.ignite(
-                origin + clip(g.level, origin, mouth - origin)
+                origin + clip(g.level, origin, mouth - origin, react)
             )
             return
         heading = radians(d.rotation_y + yaw)
         slope = radians(pitch)
         ray = Vec3(sin(heading) * cos(slope), -sin(slope), cos(heading) * cos(slope))
-        line = clip(g.level, mouth, ray * FIRE_REACH)
+        line = clip(g.level, mouth, ray * FIRE_REACH, react)
         if line.length_squared() < (FIRE_REACH - 0.001) ** 2:
             g.combat.damage.burning.ignite(mouth + line)
         self.jet.elapsed = ride.time
         self.jet.flame(mouth + line, 1, extend=False)
-        for actor in g.combat.actors:
-            if not actor.enabled or not actor.hp or actor is g.combat.encounter.trainer:
+        world = g.level.collisions
+        for actor in chain(g.combat.actors, world.residents, world.courtiers):
+            if not actor.enabled or not getattr(actor, "hp", 1):
                 continue
             if (
                 abs(actor.x - mouth.x) > FIRE_REACH + 2
@@ -179,6 +236,11 @@ class DragonCombat:
             target = actor.position + Vec3(0, 1, 0)
             if not g.combat.ai.clear_line(mouth, target):
                 continue
+            if actor is g.combat.encounter.trainer or actor not in g.combat.actors:
+                burning.frighten(actor)
+                continue
+            if actor not in self.burn:
+                g.combat.damage.push(actor, ray, 0.7)
             exposure = self.burn.get(actor, 0) + dt * d.fire_dps
             points = int(exposure + 1e-7)
             self.burn[actor] = exposure - points
@@ -191,20 +253,21 @@ class DragonCombat:
         phase = 1 - self.swipe / CLAW_TIME
         d = self.dragon
         flying = ride.phase == "air"
-        wing = d.wings[int(self.side > 0)]
-        extent = CLAW_REACH / d.scale_x
-        wing.rake(claw_offset(phase, self.side, extent))
-        claw_trail(d, phase, self.side, extent)
+        if flying:
+            for foot in d.feet:
+                if self.swipe:
+                    foot.strike(talon_offset(phase, foot.side))
+                else:
+                    foot.retract()
+            talon_trail(d, phase)
+        else:
+            wing = d.wings[int(self.side > 0)]
+            extent = CLAW_REACH / d.scale_x
+            wing.rake(claw_offset(phase, self.side, extent))
+            claw_trail(d, phase, self.side, extent)
         sweep = sin(pi * phase)
         d.neck.rotation_x += 16 * sweep
         d.jaw.rotation_x += 20 * sweep
-        if flying:
-            for foot in d.feet:
-                foot.y -= 3.4 * sweep
-                foot.z += 2.8 * sweep
-            d.slash.y = -3.5 * sweep
-        else:
-            d.slash.y = 0
         if self.swipe <= CLAW_TIME * 0.46 < before:
             reach = max(CLAW_REACH, 4.5 * d.scale_x)
             origin = d.position + Vec3(0, 0.65, 0)
@@ -232,5 +295,3 @@ class DragonCombat:
                     origin, actor.position + Vec3(0, 1, 0)
                 ):
                     g.combat.damage.damage_enemy(actor, d.stats.claw)
-        if not self.swipe:
-            d.slash.y = 0

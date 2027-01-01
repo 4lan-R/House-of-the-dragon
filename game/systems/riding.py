@@ -130,6 +130,7 @@ class Riding:
         d.reset_idle()
         d.boxes = d.walk_boxes = []
         self.phase = "perched"
+        self.gliding = False
         self.time = self.speed = self.bank = self.spread = self.warning = 0
         self.start = body.position
         self.weapon = g.weapons.equipped
@@ -276,8 +277,10 @@ class Riding:
                 return
             self.active = False
             self.attacks.stop()
+            for attacker in list(self.attacks.counters):
+                self.attacks.disengage(attacker)
             self.attacks.swipe = 0
-            d.slash.y = 0
+            d.slash.enabled = False
             d.reset_idle()
             d.flying_pose(0, 0, 0, 0)
             update_bounds(d)
@@ -414,11 +417,13 @@ class Riding:
         elif self.phase == "launch":
             height = d.y - self.launch_floor
         self.spread = approach(self.spread, min(1, max(0, height * 0.6)), dt * 3)
-        beat = (
-            0.14
-            if self.speed > 12 * d.handling.speed and not c.ascend and not c.running
-            else 1
+        self.gliding = (
+            self.phase == "air"
+            and self.speed > 12 * d.handling.speed
+            and not c.ascend
+            and not c.running
         )
+        beat = 0.14 if self.gliding else 1
         d.pose(self.time, -1, 0, dt, flight=self.spread)
         d.flying_pose(self.time, self.spread, beat, self.bank)
         if self.phase == "perched":

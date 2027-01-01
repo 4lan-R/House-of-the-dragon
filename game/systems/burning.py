@@ -69,7 +69,11 @@ class Blaze:
 class Burning:
     def __init__(self):
         self.pool = []
+        self.frightened = {}
         self.time = 0
+
+    def frighten(self, actor):
+        self.frightened[actor] = 1.2
 
     def ignite(self, point, actor=None):
         for fire in self.pool:
@@ -98,10 +102,23 @@ class Burning:
 
     def tick(self, dt):
         self.time += dt
+        for actor, remaining in list(self.frightened.items()):
+            remaining -= dt
+            if remaining <= 0 or not actor.enabled:
+                actor.rotation_x = actor.rotation_z = 0
+                del self.frightened[actor]
+                continue
+            self.frightened[actor] = remaining
+            strength = min(1, remaining * 3)
+            actor.rotation_x = (24 + 5 * sin(self.time * 17)) * strength
+            actor.rotation_z = 9 * sin(self.time * 12) * strength
         for fire in self.pool:
             if fire.life:
                 fire.animate(self.time, dt)
 
     def clear(self):
+        for actor in self.frightened:
+            actor.rotation_x = actor.rotation_z = 0
+        self.frightened.clear()
         for fire in self.pool:
             fire.release()

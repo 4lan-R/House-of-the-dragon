@@ -4,7 +4,9 @@ from ursina import Ursina, Vec3
 
 from game.core.game import Game
 from game.core.input import Controls
+from game.systems.collision import update_hitbox
 from game.systems.dragon_combat import clip
+from game.systems.dragon_reactions import update_bounds
 
 
 def run():
@@ -79,6 +81,7 @@ def run():
     g.input("z")
     advance(9)
     assert n.hp == 70 and ride.energy == 90 and d.slash.enabled
+    assert len(d.slash.model.vertices) == 54 and not any(f.extended for f in d.feet)
     g.input("z")
     advance(10)
     assert n.hp == 70 and ride.energy == 90
@@ -91,10 +94,16 @@ def run():
     d.y = 2.3
     n.position = (0, 0, -44)
     g.input("z")
-    advance(10)
+    advance(9)
+    assert all(wing.last is not None for wing in d.wings)
+    assert all(f.extended and f.y < -2 for f in d.feet)
+    assert d.slash.enabled and len(d.slash.model.vertices) == 108
+    assert all(v.y < 0 for v in d.slash.model.vertices)
+    advance(1)
     print("air claw", n.hp, d.position, n.position)
     assert n.hp == 40
     advance(20)
+    assert not d.slash.enabled and not any(f.extended for f in d.feet)
     d.y = 6
     n.position = (0, 0, -37)
     g.view.pitch = 40
@@ -106,6 +115,48 @@ def run():
     ride.energy = 1
     advance(2)
     assert not ride.attacks.firing and ride.energy < 0.001
+    n = mount()
+    school = g.level.school
+    other = next(a for a in school.dragons if a is not d and a.enabled)
+    other.position = (0, 0.8, -39)
+    update_bounds(other)
+    g.input("x")
+    advance(6)
+    assert other.fire_recoil and other.jaw.rotation_x > 20
+    assert not d.fire_recoil and n.hp == 100
+    other.x = 10
+    update_bounds(other)
+    keeper = school.keepers[0]
+    keeper.position = (0, 0, -39)
+    update_hitbox(keeper)
+    advance(5)
+    assert keeper.rotation_x > 15 and n.hp == 100
+    g.input("x up")
+    advance(35)
+    assert not other.fire_recoil and keeper.rotation_x == keeper.rotation_z == 0
+    assert other in ride.attacks.counters
+    health = g.player.health
+    mount_hp = d.hp
+    advance(12)
+    assert any(bit.enabled for bit in other.fire)
+    assert d.hp < mount_hp and g.player.health == health
+    assert g.hud.mount_meters[1][1].value == d.hp
+    threat = ride.attacks.counters[other]
+    # A solid obstacle between the attacker and rider cuts off an active burst.
+    keeper.boxes = [((3, 4), (-1, 8), (-50, -35))]
+    mount_hp = d.hp
+    advance(5)
+    assert d.hp == mount_hp and g.player.health == health
+    update_hitbox(keeper)
+    threat.elapsed = threat.burst + 1
+    advance(1)
+    assert not any(bit.enabled for bit in other.fire)
+    advance(int(threat.pause / 0.04) + 4)
+    assert any(bit.enabled for bit in other.fire)
+    d.y = 32
+    ride.phase = "air"
+    advance(3)
+    assert not ride.attacks.counters and not any(bit.enabled for bit in other.fire)
     print("Dragon combat passed")
 
 

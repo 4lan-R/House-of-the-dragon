@@ -38,7 +38,7 @@ Move with WASD, hold Shift to run and press Space to jump. Move the mouse to loo
 
 **Blood and Fire** begins on arrival. Press **E** to dismount, walk to Valerion's teal ring and press **E** beside him while the pit is calm. Press **Space** in open ground to take flight. Travel keeps progress.
 
-Press **J** to pause and open the quest journal. Press **J** or **Esc** to return. The gold diamond shows the objective or next waypoint and its distance in blocks. Each quest awards **5 gold coins**, a full refill and a permanent quiver upgrade. Press **J** to see your gold balance. Completed quests on existing saves count toward the total. Battle Lesson adds 2 slots, Road to the Pit adds 3 and Blood and Fire adds 5 for a total of 20.
+Press **J** to pause and open the quest journal. Use the **arrow keys** to browse the three chapters, objectives and rewards. Press **J** or **Esc** to return. The gold diamond shows the objective or next waypoint and its distance in blocks. Each quest awards **5 gold coins**, a full refill and a permanent quiver upgrade. Press **J** to see your gold balance. Completed quests on existing saves count toward the total. Battle Lesson adds 2 slots, Road to the Pit adds 3 and Blood and Fire adds 5 for a total of 20.
 
 The game saves each objective to `%USERPROFILE%\.house-of-dragons\quests.json`. Loading resumes at the Training Pit, King's Landing or Dragon Pit with earned upgrades. Mounts, exact position and battle state reset. Remount with **E** if needed. **R** and **Restart here** preserve quests. To clear progress and rewards, open **J**, press **N** and confirm with **Enter**. **Esc** cancels.
 
@@ -162,7 +162,7 @@ Stand near a staff-carrying trainer on a gold-edged platform and press **E**. Ea
 
 Valerion is the rideable dragon. Hold **X** to breathe fire and move the mouse to steer the stream. Release **X** to stop. Fire reaches up to 15 blocks from the mouth and costs 20 stamina per second. A burst lasts up to two seconds. Wait five seconds after the burst before firing again.
 
-Tap **Z** to swipe once for 10 stamina. On the ground, face an enemy within three blocks. In flight, skim directly over a target at three blocks or lower. Claws have a one-second cooldown. You can attack while perched or flying, including while hovering.
+Tap **Z** to swipe once for 10 stamina. On the ground, face an enemy within three blocks. In flight, Valerion sweeps both hind talons beneath him while his wings keep flying. Skim directly over a target at three blocks or lower. Claws have a one-second cooldown. You can attack while perched or flying, including while hovering.
 
 Boosting and attacks share the blue bar under Valerion's health. Stamina recovers at 10 per second after three seconds without attacking, provided you are not boosting. On foot, **X** and **Z** retain their weapon controls.
 

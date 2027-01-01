@@ -16,6 +16,7 @@ from game.systems.horseback import Unseat
 class Damage:
     def __init__(self, player, weapons, encounter):
         self.player = player
+        self.ride = None
         self.weapons = weapons
         self.encounter = encounter
         self.pixels = []
@@ -133,7 +134,14 @@ class Damage:
         return True
 
     def hurt_rider(self, amount):
-        if not self.hit_mount(self.player.body, amount):
+        if self.ride and self.ride.active:
+            dragon = self.ride.dragon
+            absorbed = min(dragon.hp, amount)
+            dragon.hp -= absorbed
+            amount -= absorbed
+        elif self.hit_mount(self.player.body, amount):
+            return
+        if amount:
             self.player.health = max(0, self.player.health - amount)
 
     def damage_enemy(self, npc, amount, melee=False, *, fire=False):
@@ -242,6 +250,10 @@ class Damage:
             if self.grace > 0:
                 return
             play("impact", rate=1.1 if ranged else 0.8)
+            if self.ride and self.ride.active:
+                self.hurt_rider(damage)
+                self.grace = cfg.HIT_GRACE
+                return
             if sparring and damage >= self.player.health:
                 self.encounter.finish_lesson("pulled_blow")
             else:

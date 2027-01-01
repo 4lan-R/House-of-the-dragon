@@ -133,6 +133,7 @@ class Game(Entity):
         self.guards = level.guards
         self.trainer = level.trainer
         self.combat = level.combat
+        self.combat.damage.ride = self.ride
         self.health_bars = level.bars
         self.motions = level.motions
         self.view = level.view
@@ -268,7 +269,7 @@ class Game(Entity):
         for motion in self.motions:
             motion.reset()
         self.hud.weapon(self.weapons.equipped, self.weapons.hits, self.weapons.ammo)
-        self.hud.quest_objective(self.quest.title, self.quest.detail)
+        self.hud.quest_objective(self.quest)
         self.view.reset()
         self.set_target(None)
         if self.level.district:
@@ -309,7 +310,11 @@ class Game(Entity):
 
     def input(self, key: str) -> None:
         if self.quest_ui.book.enabled:
-            if key == "n":
+            if key in ("up arrow", "down arrow", "left arrow", "right arrow"):
+                self.quest_ui.browse(
+                    self.quest, -1 if key in ("up arrow", "left arrow") else 1
+                )
+            elif key == "n":
                 self.quest_ui.confirm_reset()
             elif key == "enter" and self.quest_ui.confirming:
                 self.quest_ui.book.enabled = False
@@ -434,13 +439,22 @@ class Game(Entity):
                     motion.update(self.combat, dt)
                 for resident in self.player.collisions.residents:
                     resident.walk(self.player.body, dt)
-                for i, dragon in enumerate(
-                    self.level.school.dragons if self.level.school else ()
-                ):
+            attacks = self.ride.attacks
+            if self.level.school:
+                for i, dragon in enumerate(self.level.school.dragons):
                     if dragon is not self.ride.dragon and dragon.hp:
-                        dragon.pose(self.ride.time + i * 1.7, None, 0, dt)
+                        cue = -1 if dragon in attacks.counters else None
+                        dragon.pose(self.ride.time + i * 1.7, cue, 0, dt)
             if self.level.wild:
-                self.level.wild.tick(dt, self.player, self.combat.damage)
+                wild = self.level.wild
+                wild.tick(
+                    dt,
+                    self.player,
+                    self.combat.damage,
+                    countering=wild.dragon in attacks.counters,
+                )
+            if self.level.wild or attacks.counters:
+                attacks.counterattack(self, dt)
                 self.hud.vitals(self.player.health, self.player.stamina)
                 if not self.player.health:
                     self.ride.attacks.stop()
@@ -454,7 +468,7 @@ class Game(Entity):
                 self.quest.emit("mount:valerion")
                 if self.ride.phase == "air":
                     self.quest.emit("flight:valerion")
-                self.hud.quest_objective(self.quest.title, self.quest.detail)
+                self.hud.quest_objective(self.quest)
             self.combat.damage.tick(dt)
             self.combat.damage.effects(dt)
             if self.combat.encounter.active:
@@ -540,7 +554,7 @@ class Game(Entity):
                 self.quest.emit("ride:dragon_pit")
         if not body.mount and self.ride and self.ride.in_reach(self):
             self.quest.emit("near:valerion")
-        self.hud.quest_objective(self.quest.title, self.quest.detail)
+        self.hud.quest_objective(self.quest)
         self.hud.vitals(self.player.health, self.player.stamina)
         self.update_mount_health()
         if not self.player.health:

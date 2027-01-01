@@ -1,10 +1,12 @@
 import re
 from math import ceil
 
-from ursina import Entity, Text, camera, color
+from ursina import Entity, Text, camera, color, window
 
 from game.core.settings import GAME_TITLE, MAX_ARROWS, MAX_HEALTH, MAX_STAMINA
 from game.systems.dialogue import Dialogue
+from game.ui.heraldry import GOLD, lettering, pennant, tracker_art
+from game.ui.heraldry import plate as art_panel
 
 HEART = ("0110110", "1111111", "1111111", "0111110", "0011100", "0001000")
 BOLT = ("00111", "01110", "11100", "11111", "00110", "01100", "01000")
@@ -156,34 +158,30 @@ class Hud:
         )
         self.capacity = MAX_ARROWS
         self.quest_panel = Entity(
-            parent=camera.ui, position=(0.58, 0.285, 0), enabled=True
+            parent=camera.ui, position=(window.aspect_ratio / 2 - 0.314, 0.319, 0)
         )
-        tile(self.quest_panel, 0, 0, 0.01, 0.46, 0.118, "#181422")
-        tile(self.quest_panel, -0.225, 0, -0.01, 0.012, 0.118, "#d9ad67")
-        tile(self.quest_panel, -0.225, 0.035, -0.02, 0.072, 0.072, "#d9ad67")
-        tile(self.quest_panel, -0.225, 0.035, -0.03, 0.046, 0.046, "#181422")
-        self.quest = Text(
-            parent=self.quest_panel,
-            text="",
-            origin=(-0.5, 0),
-            position=(-0.16, 0.027, -0.04),
-            scale=0.82,
-            color=color.hex("#f1c47a"),
+        art_panel(self.quest_panel, tracker_art())
+        self.crests = [
+            art_panel(self.quest_panel, pennant(i), -0.211, 0.026, -0.02, 0.0008)
+            for i in range(3)
+        ]
+        self.quest = lettering(
+            self.quest_panel, -0.163, 0.05, tint=GOLD, size=0.88, bold=True
         )
-        self.quest_detail = Text(
-            parent=self.quest_panel,
-            text="",
-            origin=(-0.5, 0),
-            position=(-0.16, -0.024, -0.04),
-            scale=0.88,
-            color=color.hex("#fff1d8"),
+        self.quest_detail = lettering(self.quest_panel, -0.163, -0.006, size=0.79)
+        self.quest_hint = lettering(
+            self.quest_panel, -0.163, -0.058, tint=GOLD, size=0.68
         )
 
-    def quest_objective(self, title, detail):
-        if self.quest.text != title:
-            self.quest.text = title
-        if self.quest_detail.text != detail:
-            self.quest_detail.text = detail
+    def quest_objective(self, quest):
+        if self.quest.text != quest.title:
+            self.quest.text = quest.title
+            self.quest_hint.text = f"[J]  Journal      /      {quest.gold} gold coins"
+            for i, crest in enumerate(self.crests):
+                crest.enabled = i == quest.index
+        if self.quest_detail.text != quest.detail:
+            self.quest_detail.text = quest.detail
+            self.quest_detail.scale = min(0.86, 0.395 / self.quest_detail.width)
 
     def location(self, label):
         self.training.enabled = bool(label)

@@ -109,7 +109,11 @@ class WorldAudio:
         elif not g.menu.page and g.player.health:
             if g.ride and g.ride.active:
                 fire = float(g.ride.attacks.firing)
-                if g.ride.spread > 0.6:
+                if g.ride.gliding:
+                    if self.wing is not None:
+                        for sound in self.pools["wing"]:
+                            sound.stop()
+                elif g.ride.spread > 0.6:
                     phase = g.ride.time
             elif g.level.school:
                 for dragon in g.level.school.dragons:

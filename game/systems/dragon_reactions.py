@@ -170,27 +170,70 @@ def claw_offset(phase, side, extent):
     return Vec3(x, y, z) * settle
 
 
+def talon_offset(phase, side):
+    """Reach forward, hook down through contact, then rake back and tuck."""
+    reach = ease(phase / 0.38)
+    cut = ease((phase - 0.34) / 0.4)
+    recover = 1 - ease((phase - 0.71) / 0.29)
+    return (
+        Vec3(
+            side * 0.42 * reach,
+            -1.4 * reach - 2.65 * sin(pi * cut),
+            4.15 * reach - 5.25 * cut,
+        )
+        * recover
+    )
+
+
+def talon_trail(dragon, phase):
+    if not 0.36 < phase < 0.86:
+        return
+
+    def paths():
+        for foot in dragon.feet:
+            base = foot.position - talon_offset(phase, foot.side)
+            for toe in (-1, 0, 1):
+                tip = base + Vec3(
+                    foot.side * 1.56 + toe * 0.41, 0.19, 1.255 - abs(toe) * 0.17
+                )
+                yield [tip + talon_offset(t, foot.side) for t in trail_times(phase)]
+
+    draw_trail(dragon.slash, phase, paths(), Vec3(1, 0, 0))
+
+
+def trail_times(phase):
+    return [max(0.34, min(0.72, phase - i * 0.022)) for i in range(9)]
+
+
 def claw_trail(dragon, phase, side, extent):
     if not 0.36 < phase < 0.86:
         return
+    offsets = [claw_offset(t, side, extent) for t in trail_times(phase)]
+    paths = (
+        [offset + Vec3(3.1 * side, 0.16 + toe * 0.29, 3.45) for offset in offsets]
+        for toe in (-1, 0, 1)
+    )
+    draw_trail(dragon.slash, phase, paths, Vec3(0, 1, 0))
+
+
+def draw_trail(trail, phase, paths, axis):
     vertices, triangles, colors = [], [], []
     # Sample the claw path in animation time so the ribbons stay smooth at low FPS.
-    for toe in (-1, 0, 1):
-        for i in range(9):
-            t = max(0.34, min(0.72, phase - i * 0.022))
-            tip = claw_offset(t, side, extent) + Vec3(
-                3.1 * side, 0.16 + toe * 0.29, 3.45
-            )
-            width = 0.065 * (1 - i / 9) * (1 - ease((phase - 0.69) / 0.17))
+    fade = 1 - ease((phase - 0.69) / 0.17)
+    for path in paths:
+        for i, tip in enumerate(path):
+            edge = axis * (0.065 * (1 - i / 9) * fade)
             n = len(vertices)
-            vertices.extend((tip - Vec3(0, width, 0), tip + Vec3(0, width, 0)))
+            vertices.extend((tip - edge, tip + edge))
             colors.extend([(1, 0.94 - i * 0.04, 0.69 - i * 0.055, 1)] * 2)
             if i:
                 triangles.extend(((n - 2, n - 1, n), (n - 1, n + 1, n)))
-    trail = dragon.slash
     if not trail.model:
         trail.model = Mesh(vertices=vertices, triangles=triangles, colors=colors)
     else:
+        if len(trail.model.vertices) != len(vertices):
+            trail.model.triangles = triangles
+            trail.model.colors = colors
         trail.model.vertices = vertices
         trail.model.generate()
     trail.enabled = True
@@ -259,7 +302,7 @@ class Threat:
             return landed
         return False
 
-    def tick(self, body, dt):
+    def tick(self, body, dt, *, counterfire=None):
         d = self.dragon
         self.elapsed += dt
         self.burning = False
@@ -278,7 +321,7 @@ class Threat:
         reach = (8.5 if long_neck else 6.5) * d.scale_x
         close_range = min(reach + 1, 3 + 3 * d.scale_x)
         if self.elapsed >= WINDUP and not self.kind:
-            if distance <= close_range:
+            if counterfire is None and distance <= close_range:
                 self.kind = "claw" if d.scale_x < 0.65 else "bite"
             else:
                 self.kind = "fire"
@@ -324,8 +367,15 @@ class Threat:
         d.head.rotation = (progress * (min(60, pitch) - d.neck.rotation_x), 0, 0)
         if self.kind == "fire":
             # Sweep the displayed stream against the hero's standing body.
-            mouth, line = self.flame(target, progress)
-            self.burning = progress >= 1 and self.touches(body, mouth, line)
+            clear = True
+            if counterfire is not None:
+                mouth = self.mouth()
+                line = counterfire(mouth, target - mouth)
+                clear = (mouth + line - target).length_squared() < 1e-6
+                self.flame(mouth + line, progress, extend=False)
+            else:
+                mouth, line = self.flame(target, progress)
+            self.burning = clear and progress >= 1 and self.touches(body, mouth, line)
             if progress >= 1:
                 self.evaded = not self.burning
             return self.burning

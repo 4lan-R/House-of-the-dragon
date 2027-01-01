@@ -97,7 +97,7 @@ class DenDragon:
         step = min(distance, dt * d.handling.speed * (15 if airborne else 6))
         d.position += delta.normalized() * step
 
-    def chase(self, body, damage, dt):
+    def chase(self, body, damage, dt, *, countering=False):
         d = self.dragon
         target = body.position
         old = d.position
@@ -142,7 +142,7 @@ class DenDragon:
         d.pose(self.time, -1, 0, dt, flight=spread)
         d.step(0 if spread else (d.position - old).length(), dt)
         d.flying_pose(self.time, spread, 1, 0)
-        if horizontal > FIRE_RANGE:
+        if countering or horizontal > FIRE_RANGE:
             self.threat = None
             return
         if not self.threat:
@@ -176,14 +176,12 @@ class DenDragon:
             self.returning = False
             self.rest = uniform(45, 90)
 
-    def tick(self, dt, player, damage):
+    def tick(self, dt, player, damage, *, countering=False):
         d = self.dragon
         self.time += dt
         body = player.body if player and player.health else None
         distance = (body.position - d.position).length() if body else float("inf")
-        horizontal = (
-            hypot(body.x - d.x, body.z - d.z) if body else float("inf")
-        )
+        horizontal = hypot(body.x - d.x, body.z - d.z) if body else float("inf")
         # Give chase on sight, then allow the player to outrun the dragon.
         near = horizontal < (38 if self.chasing else 14)
         if body and d.y < 5 and d.x > 60 and not self.chasing:
@@ -199,13 +197,13 @@ class DenDragon:
             d.idle = "sleep"
             d.remaining = 10
             d.pose(self.time, None, 0, dt)
-        elif near:
-            if not self.chasing:
+        elif near or countering:
+            if not self.chasing and not countering:
                 play("roar", d.position, rate=0.97)
             self.patrol = None
             self.chasing = True
             self.returning = False
-            self.chase(body, damage, dt)
+            self.chase(body, damage, dt, countering=countering)
         elif self.chasing or self.returning:
             self.chasing = False
             self.threat = None

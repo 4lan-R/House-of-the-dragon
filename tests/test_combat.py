@@ -40,6 +40,27 @@ class CombatTests(TestCase):
         self.damage = Damage(self.player, self.weapons, self.encounter)
         self.damage.splash = Mock()
 
+    def test_dragon_absorbs_attacks_until_health_runs_out(self):
+        dragon = SimpleNamespace(hp=30)
+        ride = self.damage.ride = SimpleNamespace(active=True, dragon=dragon)
+        with patch("game.systems.damage.play"):
+            for ranged in (True, False):
+                self.damage.grace = 0
+                self.damage.hit_hero(Vec3(0, 0, 1), 10, ranged=ranged)
+        self.assertEqual(dragon.hp, 10)
+        self.assertEqual(self.player.health, cfg.MAX_HEALTH)
+        self.assertFalse(self.damage.recoil)
+        self.damage.hurt_rider(14)
+        self.assertEqual(dragon.hp, 0)
+        self.assertEqual(self.player.health, cfg.MAX_HEALTH - 4)
+        self.damage.hurt_rider(5)
+        self.assertEqual(self.player.health, cfg.MAX_HEALTH - 9)
+        ride.active = False
+        dragon.hp = 30
+        self.damage.hurt_rider(3)
+        self.assertEqual(dragon.hp, 30)
+        self.assertEqual(self.player.health, cfg.MAX_HEALTH - 12)
+
     def test_wall_archer_retreats_during_combat_without_patrol_grid(self):
         self.player.collisions = CollisionWorld(surface=lambda x, z: 6)
         self.player.body.position = Vec3(3, 6, 0)

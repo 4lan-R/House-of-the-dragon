@@ -60,6 +60,12 @@ def check_quests(game):
     game.input("j")
     assert game.quest_ui.book.enabled
     assert game.quest_ui.rows[0][1].text == "ACTIVE"
+    game.input("down arrow")
+    assert game.quest_ui.heading.text == "Road to the Pit"
+    assert game.quest_ui.rows[1][1].text == "LOCKED"
+    assert game.quest.index == 0
+    game.input("up arrow")
+    assert game.quest_ui.heading.text == "Battle Lesson"
     game.input("2")
     assert game.weapons.equipped != "2"
     game.input("escape")

@@ -368,9 +368,13 @@ class Wing(Entity):
         self.upload(positions)
 
     def upload(self, positions):
-        geom = self.model.geomNode.modify_geom(0)
-        data = geom.modify_vertex_data().modify_array(0)
-        data.modify_handle().set_data(positions.tobytes())
+        upload_positions(self.model, positions)
+
+
+def upload_positions(mesh, positions):
+    geom = mesh.geomNode.modify_geom(0)
+    data = geom.modify_vertex_data().modify_array(0)
+    data.modify_handle().set_data(positions.tobytes())
 
 
 def leg(b, style, s):
@@ -390,6 +394,43 @@ def leg(b, style, s):
         )
 
 
+class HindLeg(Entity):
+    """Keep the hip attached while the hock and talons reach below the body."""
+
+    def __init__(self, dragon, side):
+        mesh = voxel_mesh(lambda b: leg(b, dragon.style, side))
+        super().__init__(
+            parent=dragon, model=mesh, double_sided=True, add_to_scene_entities=False
+        )
+        self.side = side
+        self.extended = False
+        # The toes and paw travel together. Blend the shin into a fixed hip.
+        self.weights = [ease((2.85 - y) / 2.23) for _, y, _ in mesh.vertices]
+
+    def strike(self, offset):
+        self.extended = True
+        self.position += offset
+        positions = array("f")
+        for (x, y, z), weight in zip(self.model.vertices, self.weights):
+            # Counter the foot translation above the knee.
+            positions.extend(
+                (
+                    x + offset.x * (weight - 1),
+                    y + offset.y * (weight - 1),
+                    z + offset.z * (weight - 1),
+                )
+            )
+        upload_positions(self.model, positions)
+
+    def retract(self):
+        if self.extended:
+            self.extended = False
+            self.x = 0
+            upload_positions(
+                self.model, array("f", (a for v in self.model.vertices for a in v))
+            )
+
+
 class Wyvern(Entity):
     def __init__(self, parent, position, size, facing, style):
         super().__init__(
@@ -397,8 +438,9 @@ class Wyvern(Entity):
         )
         self.style = style
         self.facing = facing
+        self.fire_recoil = 0
         self.rng = Random(int(self.x * 100 + self.z))
-        self.feet = [part(self, lambda b, s=s: leg(b, style, s)) for s in (-1, 1)]
+        self.feet = [HindLeg(self, side) for side in (-1, 1)]
 
         # Keep the contact shadow with the moving body.
         def shadow(b):
@@ -529,6 +571,9 @@ class Wyvern(Entity):
             wing.rotation_z = wing.side * angle * 180 / pi
             wing.x = wing.side * (1.2 * (1 - cos(angle)) - 3.2 * sin(angle))
             wing.y = 3.2 * (1 - cos(angle)) + 1.2 * sin(angle)
+            foot.x = 0
+            if not spread:
+                foot.retract()
             foot.y = spread * 0.85
             foot.z = -spread * 1.12
         for segment in self.tail:
@@ -536,6 +581,7 @@ class Wyvern(Entity):
             segment.rotation_y *= 1 - 0.75 * spread
 
     def reset_idle(self):
+        self.fire_recoil = 0
         self.stride = self.weight = 0
         self.step(0, 0)
         self.idle = "watch"
@@ -577,7 +623,9 @@ class Wyvern(Entity):
 
     def pose(self, t, cue, progress, dt, *, flight=0):
         self.slash.enabled = False
-        self.update_idle(dt, cue is not None)
+        self.fire_recoil = max(0, self.fire_recoil - dt)
+        recoil = min(1, self.fire_recoil * 2)
+        self.update_idle(dt, cue is not None or recoil > 0)
         sleep, preen = ease(self.sleep), ease(self.preen)
         peck = preen * (0.5 + 0.5 * sin(t * 7)) ** 3
         action = ease(progress * 4) * ease((1 - progress) * 4)
@@ -616,6 +664,11 @@ class Wyvern(Entity):
         self.jaw.rotation_x = (
             (3 + 2 * sin(t * 2)) * alert + flame * 30 + 11 * (preen - peck)
         )
+        if recoil:
+            self.neck.rotation_x -= 23 * recoil
+            self.head.rotation_y += 14 * sin(t * 12) * recoil
+            self.jaw.rotation_x += 30 * recoil
+            spread = max(spread, 0.65 * recoil)
         if self.style is GOLD:
             spread += flame
         for wing in self.wings:

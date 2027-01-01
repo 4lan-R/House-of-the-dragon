@@ -84,12 +84,15 @@ class CollisionWorld:
             all(lo <= v <= hi for v, (lo, hi) in zip(point, box)) for box in item.boxes
         )
 
-    def projectile_blocked(self, x: float, y: float, z: float) -> bool:
+    def projectile_blocked(self, x: float, y: float, z: float, *, ignore=None) -> bool:
         if self.gate and all(
             lo <= v <= hi for v, (lo, hi) in zip((x, y, z), self.gate.hitbox)
         ):
             return True
-        if any(item.enabled and self.contains(item, (x, y, z)) for item in self.moving):
+        if any(
+            item is not ignore and item.enabled and self.contains(item, (x, y, z))
+            for item in self.moving
+        ):
             return True
         terrain = self.ground(x, z)
         if y <= (-0.45 if terrain is None else terrain):
