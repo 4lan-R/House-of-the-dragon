@@ -3,7 +3,7 @@
 from math import hypot
 
 from game.entities.guards import Guard
-from game.systems.collision import update_hitbox
+from game.systems.collision import PatrolGrid, update_hitbox
 from game.world.factions import COMBAT_RADIUS, PATROL_RADIUS, STRENGTH
 from game.world.frontier import HIDEOUTS
 from game.world.kings_landing import WALL_HEIGHT, WALL_PATH, ground
@@ -131,6 +131,7 @@ class CityWatch:
 
     def patrol(self, player, dt):
         px, pz = player.body.x, player.body.z
+        grid = None
         for g in self.actors:
             if g.hp:
                 pos = g.home if g.waiting else g.position
@@ -147,8 +148,12 @@ class CityWatch:
             ):
                 self.engage(g)
                 continue
+            if grid is None:
+                grid = PatrolGrid(player.collisions, dt * 1.1)
             if hasattr(g, "wall_axis"):
-                if not wall_step(g, player, g.patrol_dir * dt * 1.1, g.patrol_span):
+                if not wall_step(
+                    g, player, g.patrol_dir * dt * 1.1, g.patrol_span, grid
+                ):
                     g.patrol_dir *= -1
                 g.rotation_y = (90 if g.wall_axis == "x" else 0) + (
                     180 if g.patrol_dir < 0 else 0
@@ -157,8 +162,8 @@ class CityWatch:
             z = g.z + g.patrol_dir * dt * 1.1
             if (
                 abs(z - g.home.z) > getattr(g, "patrol_span", 2)
-                or hypot(g.x - player.body.x, z - player.body.z) < 1.05
-                or not player.collisions.walkable(g.x, z, 0, ignore=g)
+                or hypot(g.x - px, z - pz) < 1.05
+                or not player.collisions.walkable(g.x, z, 0, ignore=g, patrol=grid)
             ):
                 g.patrol_dir *= -1
                 continue
@@ -167,7 +172,7 @@ class CityWatch:
             update_hitbox(g)
 
 
-def wall_step(guard, player, step, radius):
+def wall_step(guard, player, step, radius, grid):
     axis = guard.wall_axis
     point = guard.position
     setattr(point, axis, getattr(point, axis) + step)
@@ -175,7 +180,7 @@ def wall_step(guard, player, step, radius):
         return False
     world = player.collisions
     if (player.body.position - point).length() < 1.05 or not world.walkable(
-        point.x, point.z, point.y, ignore=guard
+        point.x, point.z, point.y, ignore=guard, patrol=grid
     ):
         return False
     if abs(world.clearance(point.x, point.z, point.y)[0] - point.y) > 0.01:

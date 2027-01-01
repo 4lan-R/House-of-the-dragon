@@ -1,3 +1,52 @@
+from math import floor
+
+
+class CameraObstacles:
+    """Index static boxes and keep live hitboxes and fading objects in view."""
+
+    def __init__(self, obstacles):
+        self.obstacles = obstacles
+        self.count = -1
+        self.fading = set()
+
+    def rebuild(self):
+        self.cells = {}
+        self.moving = set()
+        self.fading.clear()
+        self.count = len(self.obstacles)
+        for index, (item, bounds) in enumerate(self.obstacles):
+            if hasattr(item, "hitbox"):
+                self.moving.add(index)
+                continue
+            if item.opacity != 1:
+                self.fading.add(index)
+            (left, right), _, (back, front) = bounds
+            for i in range(floor(left / 16), floor(right / 16) + 1):
+                for j in range(floor(back / 16), floor(front / 16) + 1):
+                    self.cells.setdefault((i, j), set()).add(index)
+
+    def nearby(self, focus, length):
+        # Actors are appended at level preparation. Dragon transfers also
+        # change the obstacle lists of both the old and the new region.
+        if self.count != len(self.obstacles):
+            self.rebuild()
+        x, _, z = focus
+        r = length + 0.16
+        indices = self.fading.copy()
+        for i in range(floor((x - r) / 16), floor((x + r) / 16) + 1):
+            for j in range(floor((z - r) / 16), floor((z + r) / 16) + 1):
+                indices.update(self.cells.get((i, j), ()))
+        for index in self.moving:
+            yield self.obstacles[index]
+        for index in indices:
+            item, bounds = self.obstacles[index]
+            yield item, bounds
+            if item.opacity != 1:
+                self.fading.add(index)
+            else:
+                self.fading.discard(index)
+
+
 def entry(bounds, origin, direction, length: float) -> float | None:
     """Sweep a small camera probe against an axis-aligned box."""
     near, far = 0, length

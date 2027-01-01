@@ -2,7 +2,7 @@ from math import atan2, cos, degrees, exp, hypot, radians, sin
 
 from ursina import Vec3, camera, window
 
-from game.camera.occlusion import camera_limit
+from game.camera.occlusion import CameraObstacles, camera_limit
 from game.core.settings import DEFAULT_ZOOM, FOV, MAX_ZOOM, MIN_ZOOM, MOUSE_SENSITIVITY
 from game.entities.wyvern_style import GARNET, SCARLET
 from game.world.layout import LIMIT
@@ -14,6 +14,7 @@ class ThirdPersonCamera:
         self.ground = surface
         self.limit = limit
         self.obstacles = obstacles
+        self.index = CameraObstacles(obstacles)
         camera.fov = FOV
         camera.ui_lens.set_film_size(
             camera.ui.scale_x * window.aspect_ratio, camera.ui.scale_y
@@ -98,7 +99,7 @@ class ThirdPersonCamera:
             distance += 0.2
         # Pull in immediately at self.obstacles, ease back out as the view clears.
         limit = min(zoom, max(0.6, distance - 0.2))
-        limit = camera_limit(self.obstacles, focus, offset, limit, dt)
+        limit = camera_limit(self.index.nearby(focus, limit), focus, offset, limit, dt)
         self.distance = min(
             limit, self.distance + (limit - self.distance) * (1 - exp(-6 * dt))
         )

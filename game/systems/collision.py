@@ -22,6 +22,28 @@ def update_hitbox(npc):
     npc.boxes = [npc.hitbox]
 
 
+class PatrolGrid:
+    """One patrol pass. Guards can move at most one step before the next rebuild."""
+
+    def __init__(self, world, step):
+        self.actors = {}
+        self.residents = {}
+        self.margin = 0.94 + abs(step)
+        for actor in world.actors:
+            x, _, z = actor.position
+            self.actors.setdefault((floor(x / 8), floor(z / 8)), []).append(actor)
+        for resident in world.residents:
+            x, _, z = resident.position
+            self.margin = max(self.margin, getattr(resident, "personal_space", 0.9))
+            self.residents.setdefault((floor(x / 8), floor(z / 8)), []).append(resident)
+
+    def nearby(self, cells, x, z):
+        r = self.margin
+        for i in range(floor((x - r) / 8), floor((x + r) / 8) + 1):
+            for j in range(floor((z - r) / 8), floor((z + r) / 8) + 1):
+                yield from cells.get((i, j), ())
+
+
 class CollisionWorld:
     def __init__(self, obstacles=(), *, surface=ground, limit=LIMIT):
         self.ground = surface
@@ -110,7 +132,9 @@ class CollisionWorld:
                     support = max(support, top)
         return support, ceiling
 
-    def walkable(self, x: float, z: float, y: float, *, ignore=None) -> bool:
+    def walkable(
+        self, x: float, z: float, y: float, *, ignore=None, patrol=None
+    ) -> bool:
         if max(abs(x), abs(z)) > self.limit or self.ground(x, z) is None:
             return False
         support, ceiling = self.clearance(x, z, y)
@@ -132,7 +156,9 @@ class CollisionWorld:
         if any(
             n is not ignore
             and (n.x - x) ** 2 + (n.z - z) ** 2 < getattr(n, "personal_space", 0.9) ** 2
-            for n in self.residents
+            for n in (
+                patrol.nearby(patrol.residents, x, z) if patrol else self.residents
+            )
         ):
             return False
         if any(
@@ -158,5 +184,5 @@ class CollisionWorld:
             and actor.hp
             and abs(actor.y - y) < HEIGHT
             and (actor.x - x) ** 2 + (actor.z - z) ** 2 < 0.94**2
-            for actor in self.actors
+            for actor in (patrol.nearby(patrol.actors, x, z) if patrol else self.actors)
         )
