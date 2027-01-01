@@ -30,19 +30,17 @@ class EnemyAI:
 
     def tick(self, squad, dt):
         hero = self.player.body
+        squad = [
+            n for n in squad if n.hp and n.enabled and not getattr(n, "dormant", False)
+        ]
+        if not squad or not self.player.health:
+            return
         if self.paths is None or self.paths.world is not self.player.collisions:
             self.paths = Pursuit(self.player.collisions)
         # Stagger nearby windups so a group leaves room to read each cut.
         winding = any(n.attack_time and n.attack_time < 0.28 for n in squad if n.hp)
 
         for npc in squad:
-            if (
-                getattr(npc, "dormant", False)
-                or not npc.enabled
-                or not npc.hp
-                or not self.player.health
-            ):
-                continue
             if npc in self.damage.recoil or npc in self.damage.jumps:
                 continue
             delta = hero.position - npc.position

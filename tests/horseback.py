@@ -7,8 +7,8 @@ from game.core.input import Controls
 from game.systems.horseback import nearest
 from game.world import kings_landing
 from game.world.factions import REGIONAL, STRENGTH
-from game.world.regions import REGIONS, ROUTES
 from game.world.realms import HANDOFF
+from game.world.regions import REGIONS, ROUTES
 from game.world.stables import layout
 
 

@@ -12,7 +12,6 @@ from game.systems.dragon_reactions import FIRE_RANGE, Threat, turn, update_bound
 from game.systems.dragon_school import register_dragon
 from game.world.dragon_pit import SIZES
 
-
 ALTITUDE_CAP = 26
 FIRE_STANDOFF = 6.5
 FIRE_MIN_STANDOFF = 5.5

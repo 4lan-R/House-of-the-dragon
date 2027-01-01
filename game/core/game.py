@@ -13,6 +13,7 @@ from game.entities.player import Player
 from game.entities.weapons import Arsenal
 from game.systems.horseback import reset_horses
 from game.systems.projectiles import clear_arrows
+from game.systems.quest import TrainingQuest
 from game.systems.riding import Riding
 from game.ui.enemy_health import update_bars
 from game.ui.hud import Hud
@@ -56,6 +57,7 @@ class Game(Entity):
         for item in [*self.practice_targets, *self.embers.items]:
             item.parent = self.pit.world
         self.hud = Hud(self.audio_mix)
+        self.quest = TrainingQuest()
         self.minimap = Minimap()
         self.menu = PauseMenu(
             self.start_pit,
@@ -202,6 +204,7 @@ class Game(Entity):
         self.start_region(kings_landing)
 
     def reset(self) -> None:
+        self.quest.reset()
         reset_horses(self)
         for other in self.regions.values():
             if other.weather:
@@ -235,6 +238,7 @@ class Game(Entity):
         for motion in self.motions:
             motion.reset()
         self.hud.weapon(self.weapons.equipped, self.weapons.hits, self.weapons.ammo)
+        self.hud.quest_objective(self.quest.title, self.quest.detail)
         self.view.reset()
         self.set_target(None)
         if self.level.district:
@@ -458,6 +462,8 @@ class Game(Entity):
         if self.hud.wave.text != label:
             self.hud.wave.text = label
         self.hud.weapon(self.weapons.equipped, self.weapons.hits, self.weapons.ammo)
+        self.quest.update(self.weapons, dt)
+        self.hud.quest_objective(self.quest.title, self.quest.detail)
         self.hud.vitals(self.player.health, self.player.stamina)
         self.update_mount_health()
         if not self.player.health:

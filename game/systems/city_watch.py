@@ -4,7 +4,7 @@ from math import hypot
 
 from game.entities.guards import Guard
 from game.systems.collision import update_hitbox
-from game.world.factions import STRENGTH
+from game.world.factions import COMBAT_RADIUS, PATROL_RADIUS, STRENGTH
 from game.world.frontier import HIDEOUTS
 from game.world.kings_landing import WALL_HEIGHT, WALL_PATH, ground
 
@@ -134,7 +134,7 @@ class CityWatch:
         for g in self.actors:
             if g.hp:
                 pos = g.home if g.waiting else g.position
-                radius = 36 if g.waiting else 56
+                radius = PATROL_RADIUS if g.waiting else COMBAT_RADIUS
                 g.dormant = (pos.x - px) ** 2 + (pos.z - pz) ** 2 > radius**2
                 if g.dormant:
                     continue

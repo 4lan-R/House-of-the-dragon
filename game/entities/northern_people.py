@@ -10,7 +10,7 @@ from game.entities.character.mesh import voxel_mesh
 from game.entities.guards import guard_style
 from game.entities.resident import Resident
 from game.systems.collision import update_hitbox
-from game.world.factions import STRENGTH
+from game.world.factions import PATROL_RADIUS, STRENGTH
 from game.world.far_north import CAMPS
 
 
@@ -82,6 +82,8 @@ class Watch(Resident):
         self.fade_parts += self.uniform_parts
 
     def walk(self, hero, dt):
+        if (self.x - hero.x) ** 2 + (self.z - hero.z) ** 2 > PATROL_RADIUS**2:
+            return
         if self.patrol:
             super().walk(hero, dt)
         else:

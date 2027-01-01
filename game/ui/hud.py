@@ -153,6 +153,33 @@ class Hud:
             background=True,
             enabled=False,
         )
+        self.quest_panel = Entity(parent=camera.ui, position=(0.58, 0.285, 0), enabled=True)
+        tile(self.quest_panel, 0, 0, 0.01, 0.46, 0.118, "#181422")
+        tile(self.quest_panel, -0.225, 0, -0.01, 0.012, 0.118, "#d9ad67")
+        tile(self.quest_panel, -0.225, 0.035, -0.02, 0.072, 0.072, "#d9ad67")
+        tile(self.quest_panel, -0.225, 0.035, -0.03, 0.046, 0.046, "#181422")
+        self.quest = Text(
+            parent=self.quest_panel,
+            text="",
+            origin=(-0.5, 0),
+            position=(-0.16, 0.027, -0.04),
+            scale=0.82,
+            color=color.hex("#f1c47a"),
+        )
+        self.quest_detail = Text(
+            parent=self.quest_panel,
+            text="",
+            origin=(-0.5, 0),
+            position=(-0.16, -0.024, -0.04),
+            scale=0.88,
+            color=color.hex("#fff1d8"),
+        )
+
+    def quest_objective(self, title, detail):
+        if self.quest.text != title:
+            self.quest.text = title
+        if self.quest_detail.text != detail:
+            self.quest_detail.text = detail
 
     def location(self, label):
         self.training.enabled = bool(label)

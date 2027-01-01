@@ -4,8 +4,8 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-from game.core.game import simulation_steps
 from game.core.data import load_data
+from game.core.game import simulation_steps
 from game.entities.character.roster import LORD_BUILDS
 from game.entities.character.style import appearance
 from game.systems.dialogue import Dialogue, Proximity

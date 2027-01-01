@@ -40,10 +40,9 @@ def posts(level):
         ):
             mounted = role == "mounted"
             gap = 4.5 if mounted else 3.0 if house == "Gilt" else 3.4
+            anchors = anchors or ZONES[house][-1]
             for i in range(count):
-                a, c = (anchors or ZONES[house][-1])[
-                    (i // 2) % len(anchors or ZONES[house][-1])
-                ]
+                a, c = anchors[(i // 2) % len(anchors)]
                 side = 1 if i % 2 else -1
                 for dx, dz in OFFSETS:
                     u, v = side * a + dx, c + dz

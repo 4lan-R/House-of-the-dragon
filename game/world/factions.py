@@ -8,13 +8,9 @@ class Strength(NamedTuple):
     archers: int
     mounted: int
 
-    def roles(self):
-        return (
-            ["mounted"] * self.mounted
-            + ["archer"] * self.archers
-            + ["infantry"] * self.infantry
-        )
 
+PATROL_RADIUS = 36
+COMBAT_RADIUS = 56
 
 STRENGTH = {
     "Targaryen": Strength(20, 10, 6),

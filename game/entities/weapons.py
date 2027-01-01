@@ -50,6 +50,8 @@ class Arsenal:
     def reset(self):
         clear_arrows(self.arrows)
         self.hits = 0
+        self.trainer_sword_hits = 0
+        self.outside_warrior_arrow_hits = 0
         self.bolt.enabled = False
         self.ammo = MAX_ARROWS
         self.cooldown = 0
@@ -133,8 +135,17 @@ class Arsenal:
             if not school.strike(target, cfg.HERO_DAMAGE):
                 return
         elif target in self.player.collisions.actors:
-            if not self.damage.damage_enemy(target, cfg.HERO_DAMAGE, melee):
+            hit = self.damage.damage_enemy(target, cfg.HERO_DAMAGE, melee)
+            if not hit:
                 return
+            if melee and target is self.damage.encounter.trainer:
+                self.trainer_sword_hits += 1
+            elif (
+                not melee
+                and target is not self.damage.encounter.trainer
+                and target.sword
+            ):
+                self.outside_warrior_arrow_hits += 1
         elif target.name == "dummy":
             target.flash = 0.32
             target.color = color.hex("#ff5f50")

@@ -32,6 +32,8 @@ The seven-shot **Roots of Blood** prologue plays on launch. Press **Esc**, **Spa
 
 Move with WASD, hold Shift to run and press Space to jump. Move the mouse to look around and scroll to zoom. The game captures the cursor while playing. Press R to restart. Press Esc to pause and view **Settings > Controls**, resume or quit. Press M to open the world map. The teal diamond marks your current location. Click a road, castle or gold training ring to set a waypoint. Use the wheel to zoom, arrow keys to pan, **T** to switch between shortest and alternative routes where available, and right-click to clear the waypoint. Select a castle icon and choose **Restart here** to begin a fresh run. Press M again to resume without restarting. Cross the river on the bridge.
 
+An automatic **Battle Lesson** begins as soon as the game begins. Face Daemon, raise the sword and shield, hold **Z** to guard, then strike him once with **X**. The lesson then sends you beyond the training ring: press **2**, target an outside warrior, and land one arrow with **X**. A compact gold-edged quest tracker in the upper-right corner recounts each new challenge.
+
 Hold a movement key and press Space to jump onto each higher ledge. You can walk down freely.
 
 Sprinting spends stamina. Sword swings cost 12 stamina, bow shots cost 10 and successful blocks cost 15. Holding the shield alone is free. Walk or rest to recover it. After exhaustion, sprinting resumes at 25 stamina. Hard landings reduce health. Press R to restart with full health and stamina.

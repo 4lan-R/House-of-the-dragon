@@ -31,7 +31,7 @@ class Motion:
         if self.gear.bow is not None:
             self.bowstring(0)
         self.live = True
-        self.needs_pose=True
+        self.needs_pose = True
 
     def bowstring(self, draw):
         bow = self.gear.bow
@@ -64,7 +64,7 @@ class Motion:
         if not body.enabled or dt <= 0:
             return
 
-        self.needs_pose=False
+        self.needs_pose = False
         delta = body.position - self.previous
         self.previous = body.position
         self.clock += dt

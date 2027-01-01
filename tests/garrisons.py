@@ -81,6 +81,28 @@ def run():
             flush=True,
         )
     assert not bad
+    assert game.combat.ai.paths is None
+    # Highgarden wakes nearby patrols while the capital sleeps.
+    city_guard = game.guards[0]
+    assert city_guard.dormant
+    knight = next(
+        n
+        for n in game.guards
+        if getattr(n, "faction", None) == "Tyrell" and n.knight and not n.dormant
+    )
+    assert game.combat.encounter.engage(knight)
+    assert all(g.faction == "Tyrell" for g in game.combat.encounter.squad)
+    game.tick(Controls(), 0.03)
+    paths = game.combat.ai.paths
+    assert paths and paths.world is game.level.collisions and paths.distance
+    game.player.body.position = (0, 0, -36)
+    last = knight.position
+    before = len(paths.tiles)
+    for _ in range(5):
+        game.tick(Controls(), 0.03)
+    assert not city_guard.dormant and knight.dormant
+    assert knight.position == last and len(paths.tiles) == before
+    print("Proximity, combat activation and pathfinding checks passed")
 
 
 if __name__ == "__main__":

@@ -8,6 +8,7 @@ from ursina import Vec3, camera, held_keys, mouse, time
 from game.camera.occlusion import camera_limit
 from game.core.game import Game
 from game.core.input import Controls
+from game.core.settings import MOUSE_SENSITIVITY, WALK_SPEED
 from game.entities.character import Character
 from game.systems.projectiles import launch_arrow
 from game.world import dragon_pit, forest_trail, north_road
@@ -32,11 +33,18 @@ def check_arena(game):
 
 
 def check_patrol(game):
-    foot = [g for g in game.guards if not g.knight and g.home.z < -40 and g.home.y==0]
+    foot = [
+        g
+        for g in game.guards
+        if getattr(g, "faction", None) == "Targaryen"
+        and not g.knight
+        and g.home.z < -40
+        and g.home.y == 0
+    ]
     sentry = next(g for g in game.guards if abs(g.home.z) == 17)
     for _ in range(6):
         game.tick(Controls(), 0.04)
-    assert len(foot)==2
+    assert len(foot) == 2
     for guard in foot:
         assert guard.position != guard.home
         assert guard.left_leg.model.getZ() > 0.12
@@ -308,6 +316,7 @@ def run(app, game: Game) -> None:
     held_keys["s"] = 0
     assert player.z <= 5.02 and player.y == 0
     reset()
+    time.dt = 0.1 / WALK_SPEED
     held_keys["d"] = 1
     for _ in range(48):
         update()
@@ -316,7 +325,10 @@ def run(app, game: Game) -> None:
     mouse.velocity = Vec3(0.1, -0.05, 0)
     update()
     mouse.velocity = Vec3(0, 0, 0)
-    assert abs(camera.rotation_x - 17) < 0.001 and abs(game.view.yaw - 14) < 0.001
+    assert (
+        abs(camera.rotation_x - (10 + 0.05 * MOUSE_SENSITIVITY)) < 0.001
+        and abs(game.view.yaw - 14) < 0.001
+    )
     angle = camera.rotation_y
     held_keys["a"] = 1
     for _ in range(48):
@@ -375,7 +387,7 @@ def run(app, game: Game) -> None:
         assert north.court.active is person and person.progress == 1
         assert game.hud.subtitle.enabled
     game.reset()
-    for _ in range(380):
+    for _ in range(round(60.8 / (0.04 * WALK_SPEED))):
         game.tick(Controls(forward=1), 0.04)
     assert 16 < player.z < 18 and player.y == 0
     assert not any(layer.enabled for layer in north.weather.layers)
@@ -443,7 +455,7 @@ def run(app, game: Game) -> None:
     # Walk past the other lords without jumping onto the throne steps.
     player.position = (-2.4, 0, -6)
     game.view.yaw = 0
-    for _ in range(74):
+    for _ in range(round(11.84 / (0.04 * WALK_SPEED))):
         game.tick(Controls(forward=1), 0.04)
     wolf = court.people[0]
     assert player.z >= wolf.z and player.y == 0
@@ -476,7 +488,7 @@ def run(app, game: Game) -> None:
     assert player.y == 6 and player.z < -61.6
     game.input("r")
     game.view.yaw = 0
-    for _ in range(325):
+    for _ in range(round(52 / (0.04 * WALK_SPEED))):
         game.tick(Controls(forward=1), 0.04)
     assert 3.9 < player.z < 4.1 and not game.combat.encounter.active
     assert any(n.position != n.home for n in game.guards)
@@ -506,22 +518,29 @@ def run(app, game: Game) -> None:
     game.input("2")
     game.weapons.ammo = 6
     game.player.health = 67
-    for _ in range(32):
-        game.tick(Controls(forward=1), 0.04)
+    for _ in range(41):
+        game.tick(Controls(forward=1), 0.125 / WALK_SPEED)
     assert 0 < gate.progress < 1
-    for _ in range(42):
-        game.tick(Controls(forward=1), 0.04)
+    for _ in range(54):
+        game.tick(Controls(forward=1), 0.125 / WALK_SPEED)
     assert game.level is game.city and city.enabled
     assert game.hud.label.text == "LOWER WARD"
     from game.entities.river_houses import Noble
-    assert sum(not hasattr(n,"mounted") and not isinstance(n,Noble) for n in world.residents)==20
+
+    assert (
+        sum(
+            not hasattr(n, "mounted") and not isinstance(n, Noble)
+            for n in world.residents
+        )
+        == 20
+    )
     assert sum(getattr(n, "mounted", False) for n in world.residents) == 4
     assert sum(getattr(n, "merchant", False) for n in world.residents) == 4
     assert (
         game.player.health == 67 and game.weapons.ammo == 6 and game.weapons.bow.enabled
     )
-    for _ in range(101):
-        game.tick(Controls(forward=1), 0.04)
+    for _ in range(129):
+        game.tick(Controls(forward=1), 0.125 / WALK_SPEED)
     assert abs(player.z - 78) < 0.01 and gate.progress == 0
     assert game.minimap.frame.getpixel((0, 0))[3] == 0
     assert game.minimap.frame.getpixel((144, 144))[3] == 255
@@ -535,20 +554,20 @@ def run(app, game: Game) -> None:
         (90, 0, 78, 780),
     ):
         for _ in range(steps):
-            game.player.move(Controls(forward=1), yaw, 0.025)
+            game.player.move(Controls(forward=1), yaw, 0.1 / WALK_SPEED)
         assert abs(player.x - x) < 0.02 and abs(player.z - z) < 0.02, player.position
     # Walk the fork in both directions without using the map or resetting gear.
     for yaw, steps, level, x, z in (
-        (0, 200, game.city, 0, 110),
-        (-90, round(north_road.WEST / 0.16), north, 0, north_road.BEND),
-        (0, round((-6 - north_road.BEND) / 0.16), north, 0, -6),
-        (180, round((-6 - north_road.BEND) / 0.16), north, 0, north_road.BEND),
-        (90, round(north_road.WEST / 0.16), game.city, 0, 110),
-        (180, 200, game.city, 0, 78),
+        (0, 256, game.city, 0, 110),
+        (-90, round(north_road.WEST / 0.125), north, 0, north_road.BEND),
+        (0, round((-6 - north_road.BEND) / 0.125), north, 0, -6),
+        (180, round((-6 - north_road.BEND) / 0.125), north, 0, north_road.BEND),
+        (90, round(north_road.WEST / 0.125), game.city, 0, 110),
+        (180, 256, game.city, 0, 78),
     ):
         game.view.yaw = yaw
         for _ in range(steps):
-            game.player.move(Controls(forward=1), yaw, 0.04)
+            game.player.move(Controls(forward=1), yaw, 0.125 / WALK_SPEED)
             game.cross_trail(player)
         assert (
             game.level is level
@@ -572,7 +591,7 @@ def run(app, game: Game) -> None:
                 game.view.yaw = yaw
                 frames = round(dist(a, b) / 0.08)
                 for _ in range(frames):
-                    game.player.move(Controls(forward=1), yaw, 0.02)
+                    game.player.move(Controls(forward=1), yaw, 0.08 / WALK_SPEED)
                     game.cross_trail(player)
             if outbound:
                 assert (
@@ -597,7 +616,7 @@ def run(app, game: Game) -> None:
     player.position = (0, 0, 78)
     game.guards[0].hp = 25
     game.view.yaw = 180
-    for _ in range(141):
+    for _ in range(round(22.56 / (0.04 * WALK_SPEED))):
         game.tick(Controls(forward=1), 0.04)
     assert game.hud.label.text == "KING'S LANDING" and player.z < 59
     assert game.guards[0].hp == 25
@@ -626,7 +645,7 @@ def run(app, game: Game) -> None:
 
     player.position = (78, 0, 0)
     game.view.yaw = 90
-    for _ in range(880):
+    for _ in range(round(140.8 / (0.04 * WALK_SPEED))):
         game.tick(Controls(forward=1), 0.04)
         if player.x >= dragon_pit.SPAWN[0]:
             break
@@ -663,7 +682,7 @@ def run(app, game: Game) -> None:
     assert school.cue is None
     # Walk down the central aisle and jump each riser.
     jumps = 0
-    for _ in range(850):
+    for _ in range(round(136 / (0.04 * WALK_SPEED))):
         before = player.x
         game.tick(Controls(forward=1), 0.04)
         for dragon in school.dragons:
@@ -877,7 +896,7 @@ def run(app, game: Game) -> None:
         game.tick(Controls(ascend=True), 0.04)
     for _ in range(200):
         game.tick(Controls(ascend=True), 0.04)
-        if dragon.y==game.ride.ceiling:
+        if dragon.y == game.ride.ceiling:
             break
     assert dragon.y == game.ride.ceiling >= 34
     for item, bounds in game.level.obstacles:
