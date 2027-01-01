@@ -102,13 +102,18 @@ class Riding:
         d.flying_pose(0, 0, 0, 0)
         update_bounds(d)
 
+    def in_reach(self, g):
+        return (
+            self.level is g.level
+            and (g.player.body.position - self.dragon.position).length() <= 3.65
+        )
+
     def mount(self, g):
         d = self.dragon
         body = g.player.body
         school = g.level.school
         if (
-            self.level is not g.level
-            or (body.position - d.position).length() > 3.65
+            not self.in_reach(g)
             or (school and school.provoked is d)
             or not d.hp
             or g.combat.encounter.active

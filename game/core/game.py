@@ -5,7 +5,7 @@ from ursina import Entity, Vec3, color, scene, time, window
 from game.core.audio import WorldAudio
 from game.core.input import Controls, handle_input, read_controls
 from game.core.level import Level
-from game.core.settings import MAX_DT, MAX_FRAME_TIME
+from game.core.settings import MAX_ARROWS, MAX_DT, MAX_FRAME_TIME
 from game.entities.character.defeat import Defeat
 from game.entities.character.dragon_defeat import DragonDefeat
 from game.entities.embers import Embers
@@ -13,16 +13,18 @@ from game.entities.player import Player
 from game.entities.weapons import Arsenal
 from game.systems.horseback import reset_horses
 from game.systems.projectiles import clear_arrows
-from game.systems.quest import TrainingQuest
+from game.systems.quest import QuestManager
 from game.systems.riding import Riding
 from game.ui.enemy_health import update_bars
 from game.ui.hud import Hud
 from game.ui.location import update_location
 from game.ui.menu import PauseMenu
 from game.ui.minimap import Minimap, chart
+from game.ui.quests import QuestUI
 from game.world import (
     dragon_pit,
     kings_landing,
+    lower_ward,
 )
 from game.world.frontier import ORIGIN, yard
 from game.world.layout import ARENA_CENTER
@@ -52,12 +54,13 @@ class Game(Entity):
         self.player = Player(self.pit.collisions)
         self.audio_mix = WorldAudio(self.player.body)
         self.embers = Embers()
-        self.weapons = Arsenal(self.player, self.pit.dummies)
+        self.quest = QuestManager(self.reward)
+        self.weapons = Arsenal(self.player, self.pit.dummies, self.quest.emit)
         self.practice_targets = self.weapons.targets
         for item in [*self.practice_targets, *self.embers.items]:
             item.parent = self.pit.world
         self.hud = Hud(self.audio_mix)
-        self.quest = TrainingQuest()
+        self.quest_ui = QuestUI()
         self.minimap = Minimap()
         self.menu = PauseMenu(
             self.start_pit,
@@ -77,6 +80,21 @@ class Game(Entity):
             region.prepare(self.player, self.weapons)
             region.chart = chart(region, 4)
         self.activate(self.pit)
+
+    def reward(self, entry):
+        self.hud.capacity = self.weapons.capacity = MAX_ARROWS + self.quest.bonus
+        self.weapons.refill()
+        self.quest_ui.announce(entry)
+
+    def start_campaign(self, path):
+        if not self.quest.connect(path):
+            self.begin_prologue()
+        elif self.quest.current["id"] == "blood_and_fire":
+            self.start_dragon_pit()
+        elif self.quest.current["id"] == "road_to_the_pit" and self.quest.stage:
+            self.start_city()
+        else:
+            self.start_pit()
 
     def begin_prologue(self):
         from game.core.prologue import Prologue
@@ -204,7 +222,12 @@ class Game(Entity):
         self.start_region(kings_landing)
 
     def reset(self) -> None:
-        self.quest.reset()
+        if self.quest.path is None:
+            self.quest.reset()
+        self.quest.elapsed = 0.0
+        self.quest_ui.marker.enabled = False
+        self.quest_ui.banner.enabled = False
+        self.hud.capacity = self.weapons.capacity = MAX_ARROWS + self.quest.bonus
         reset_horses(self)
         for other in self.regions.values():
             if other.weather:
@@ -278,6 +301,25 @@ class Game(Entity):
         self.view.follow(self.player.body.position, 0)
 
     def input(self, key: str) -> None:
+        if self.quest_ui.book.enabled:
+            if key == "n":
+                self.quest_ui.confirm_reset()
+            elif key == "enter" and self.quest_ui.confirming:
+                self.quest_ui.book.enabled = False
+                self.audio_mix.pause_line(False)
+                self.quest.reset()
+                self.begin_prologue()
+            elif key in ("j", "escape"):
+                self.quest_ui.book.enabled = False
+                self.audio_mix.pause_line(False)
+            return
+        if key == "j" and not self.prologue and not self.menu.page:
+            self.weapons.guard_held = False
+            if self.ride and self.ride.active:
+                self.ride.attacks.stop()
+            self.quest_ui.open(self.quest)
+            self.audio_mix.pause_line(True)
+            return
         handle_input(self, key)
         if key == "e":
             self.update_mount_health()
@@ -315,6 +357,8 @@ class Game(Entity):
         )
 
     def update(self) -> None:
+        if self.quest_ui.book.enabled:
+            return
         self.audio_mix.update(self, time.dt)
         if not self.menu.page and self.audio_mix.paused_at is not None:
             self.audio_mix.pause_line(False)
@@ -335,6 +379,9 @@ class Game(Entity):
                     descend=controls.descend,
                 )
             self.tick(look_controls, dt)
+        if not self.menu.page:
+            self.quest_ui.guide(self)
+            self.quest_ui.advance(time.dt)
 
     def defeat_player(self, dt):
         body = self.player.body
@@ -363,7 +410,7 @@ class Game(Entity):
             bar.anchor.enabled = False
 
     def tick(self, controls: Controls, dt: float) -> None:
-        if self.menu.page:
+        if self.menu.page or self.quest_ui.book.enabled:
             return
         self.ridges.follow(self.level, self.player.body)
         elapsed = dt
@@ -394,6 +441,13 @@ class Game(Entity):
                     self.defeat_player(dt)
                     return
             self.ride.tick(self, controls, dt, elapsed)
+            if self.ride.active:
+                self.quest.guard(False, dt)
+                self.quest.emit("near:valerion")
+                self.quest.emit("mount:valerion")
+                if self.ride.phase == "air":
+                    self.quest.emit("flight:valerion")
+                self.hud.quest_objective(self.quest.title, self.quest.detail)
             self.combat.damage.tick(dt)
             self.combat.damage.effects(dt)
             if self.combat.encounter.active:
@@ -462,7 +516,23 @@ class Game(Entity):
         if self.hud.wave.text != label:
             self.hud.wave.text = label
         self.hud.weapon(self.weapons.equipped, self.weapons.hits, self.weapons.ammo)
-        self.quest.update(self.weapons, dt)
+        self.quest.guard(self.weapons.sword.enabled and self.weapons.guard_held, dt)
+        if self.level is self.pit and self.combat.encounter.lesson:
+            scene = self.combat.encounter.lesson
+            if self.hud.playback.key == scene:
+                self.quest.emit(f"dialogue:{scene}")
+        body = self.player.body
+        if self.level is self.city:
+            if max(abs(body.x), abs(body.z)) <= lower_ward.WALL:
+                self.quest.emit("mount:horse" if body.mount else "walk:kings_landing")
+            elif (
+                body.mount
+                and body.x >= dragon_pit.CENTER - dragon_pit.RADIUS
+                and dragon_pit.contains(body.x, body.z)
+            ):
+                self.quest.emit("ride:dragon_pit")
+        if not body.mount and self.ride and self.ride.in_reach(self):
+            self.quest.emit("near:valerion")
         self.hud.quest_objective(self.quest.title, self.quest.detail)
         self.hud.vitals(self.player.health, self.player.stamina)
         self.update_mount_health()

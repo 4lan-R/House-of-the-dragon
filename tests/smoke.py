@@ -2,6 +2,8 @@
 
 from itertools import pairwise
 from math import atan2, degrees, dist
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from ursina import Vec3, camera, held_keys, mouse, time
 
@@ -51,6 +53,97 @@ def check_patrol(game):
         assert guard.right_leg.model.getZ() < -0.12
         assert abs(guard.left_arm.model.getP()) > 16
     assert sentry.position == sentry.home and sentry.left_leg.model.getZ() == 0
+
+
+def check_quests(game):
+    game.start_pit()
+    game.input("j")
+    assert game.quest_ui.book.enabled
+    assert game.quest_ui.rows[0][1].text == "ACTIVE"
+    game.input("2")
+    assert game.weapons.equipped != "2"
+    game.input("escape")
+    assert not game.quest_ui.book.enabled
+    game.input("1")
+    game.input("z")
+    for _ in range(12):
+        game.tick(Controls(), 0.04)
+    game.input("z up")
+    assert game.quest.stage == 1
+    game.quest_ui.guide(game)
+    assert game.quest_ui.marker.enabled and game.quest_ui.distance.text
+    game.combat.encounter.finish_lesson("four_hits")
+    game.tick(Controls(), 0.04)
+    assert game.quest.stage == 2
+    game.weapons.strike(game.practice_targets[0])
+    assert game.quest.completed == {"battle_lesson"}
+    assert game.quest_ui.banner.enabled
+    assert "+5 gold coins" in game.quest_ui.prize.text
+    assert game.weapons.ammo == game.weapons.capacity == 12
+    game.quest_ui.advance(4.1)
+    assert not game.quest_ui.banner.enabled
+
+    game.activate(game.city, walking=True)
+    body = game.player.body
+    body.position = (0, 0, -78)
+    game.tick(Controls(), 0.04)
+    assert game.quest.stage == 0
+    horse = game.level.horses[0]
+    body.position = (horse.x + 1.7, 0, horse.z)
+    game.tick(Controls(), 0.04)
+    assert game.quest.stage == 1
+    game.input("e")
+    game.tick(Controls(), 0.04)
+    assert body.mount is horse and game.quest.stage == 2
+    body.position = (120, 0, 0)
+    game.tick(Controls(), 0.04)
+    assert game.quest.stage == 2
+    body.position = dragon_pit.SPAWN
+    game.tick(Controls(), 0.04)
+    assert game.quest.current["id"] == "blood_and_fire"
+    game.input("e")
+    assert not body.mount
+    dragon = game.ride.dragon
+    game.player.body.position = dragon.position + Vec3(0, 0, 2.5)
+    game.tick(Controls(), 0.04)
+    assert game.quest.stage == 1
+    game.input("e")
+    game.tick(Controls(), 0.04)
+    assert game.ride.active and game.quest.stage == 2
+    dragon.position = (0, 0, -45)
+    game.input("space")
+    for _ in range(100):
+        game.tick(Controls(), 0.04)
+        if game.quest.finished:
+            break
+    assert game.weapons.capacity == game.weapons.ammo == 20
+    assert game.quest.finished and game.ride.phase == "air"
+    assert game.hud.quest_detail.text == game.quest.detail
+    game.quest_ui.guide(game)
+    assert not game.quest_ui.marker.enabled
+    with TemporaryDirectory() as folder:
+        path = Path(folder) / "quests.json"
+        game.quest.path = path
+        game.quest.save()
+        game.quest.path = None
+        game.start_pit()
+        game.start_campaign(path)
+        assert game.level is game.city and game.quest.finished
+        assert game.weapons.capacity == game.weapons.ammo == 20
+        game.input("r")
+        assert game.quest.finished and game.weapons.capacity == 20
+        game.input("j")
+        assert "15 gold coins" in game.quest_ui.footer.text
+        game.input("n")
+        game.input("escape")
+        assert game.quest.finished
+        game.input("j")
+        game.input("n")
+        game.input("enter")
+        assert game.prologue and not game.quest.completed
+        assert game.weapons.capacity == 10
+        game.prologue.finish()
+        game.quest.path = None
 
 
 def run(app, game: Game) -> None:
@@ -977,3 +1070,4 @@ def run(app, game: Game) -> None:
     mix.update(game, 0.4)
     assert not mix.burning and mix.volume < 0.1
     game.input("escape")
+    check_quests(game)

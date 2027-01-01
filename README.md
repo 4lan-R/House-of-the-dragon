@@ -32,7 +32,17 @@ The seven-shot **Roots of Blood** prologue plays on launch. Press **Esc**, **Spa
 
 Move with WASD, hold Shift to run and press Space to jump. Move the mouse to look around and scroll to zoom. The game captures the cursor while playing. Press R to restart. Press Esc to pause and view **Settings > Controls**, resume or quit. Press M to open the world map. The teal diamond marks your current location. Click a road, castle or gold training ring to set a waypoint. Use the wheel to zoom, arrow keys to pan, **T** to switch between shortest and alternative routes where available, and right-click to clear the waypoint. Select a castle icon and choose **Restart here** to begin a fresh run. Press M again to resume without restarting. Cross the river on the bridge.
 
-An automatic **Battle Lesson** begins as soon as the game begins. Face Daemon, raise the sword and shield, hold **Z** to guard, then strike him once with **X**. The lesson then sends you beyond the training ring: press **2**, target an outside warrior, and land one arrow with **X**. A compact gold-edged quest tracker in the upper-right corner recounts each new challenge.
+**Battle Lesson** starts automatically. Equip the sword with **1** and hold **Z** continuously for a quarter second. Spar with Daemon using **X**. His closing dialogue advances the lesson whether you land four hits or he pulls the final blow. Equip the bow with **2** and use **X** to hit a sword-bearing warrior or a red diamond target. Early arrow hits do not carry over.
+
+**Road to the Pit** begins after archery. Walk through the gate into King's Landing, find the gold stable west of the castle and press **E** beside a horse. Ride east from the Lower Ward through the rocky pass until you reach the first terrace of the Dragon Pit.
+
+**Blood and Fire** begins on arrival. Press **E** to dismount, walk to Valerion's teal ring and press **E** beside him while the pit is calm. Press **Space** in open ground to take flight. Travel keeps progress.
+
+Press **J** to pause and open the quest journal. Press **J** or **Esc** to return. The gold diamond shows the objective or next waypoint and its distance in blocks. Each quest awards **5 gold coins**, a full refill and a permanent quiver upgrade. Press **J** to see your gold balance. Completed quests on existing saves count toward the total. Battle Lesson adds 2 slots, Road to the Pit adds 3 and Blood and Fire adds 5 for a total of 20.
+
+The game saves each objective to `%USERPROFILE%\.house-of-dragons\quests.json`. Loading resumes at the Training Pit, King's Landing or Dragon Pit with earned upgrades. Mounts, exact position and battle state reset. Remount with **E** if needed. **R** and **Restart here** preserve quests. To clear progress and rewards, open **J**, press **N** and confirm with **Enter**. **Esc** cancels.
+
+The main quest sequence lives in `data/quests/main.json`. Each step accepts any one of its listed events and supplies two lines of tracker text. The guard step uses continuous seconds. The last quest supplies the completion text. New event types need a matching gameplay trigger.
 
 Hold a movement key and press Space to jump onto each higher ledge. You can walk down freely.
 

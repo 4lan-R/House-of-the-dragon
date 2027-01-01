@@ -15,7 +15,9 @@ from game.systems.projectiles import advance_friendly, clear_arrows, launch_arro
 
 
 class Arsenal:
-    def __init__(self, player: Player, dummies):
+    def __init__(self, player: Player, dummies, emit):
+        self.emit = emit
+        self.capacity = MAX_ARROWS
         self.player = player
         self.dummies = dummies
         self.sword = make_sword(player.body)
@@ -45,15 +47,13 @@ class Arsenal:
         self.reset()
 
     def refill(self):
-        self.ammo = MAX_ARROWS
+        self.ammo = self.capacity
 
     def reset(self):
         clear_arrows(self.arrows)
         self.hits = 0
-        self.trainer_sword_hits = 0
-        self.outside_warrior_arrow_hits = 0
         self.bolt.enabled = False
-        self.ammo = MAX_ARROWS
+        self.ammo = self.capacity
         self.cooldown = 0
         self.swing = 0
         for dummy in self.dummies:
@@ -138,14 +138,12 @@ class Arsenal:
             hit = self.damage.damage_enemy(target, cfg.HERO_DAMAGE, melee)
             if not hit:
                 return
-            if melee and target is self.damage.encounter.trainer:
-                self.trainer_sword_hits += 1
-            elif (
+            if (
                 not melee
                 and target is not self.damage.encounter.trainer
                 and target.sword
             ):
-                self.outside_warrior_arrow_hits += 1
+                self.emit("arrow:warrior")
         elif target.name == "dummy":
             target.flash = 0.32
             target.color = color.hex("#ff5f50")
@@ -153,6 +151,8 @@ class Arsenal:
         else:
             target.enabled = False
             target.respawn = 2
+            if not melee and target in self.targets:
+                self.emit("arrow:target")
         play("impact", target.position, rate=0.83 if melee else 1)
         self.hits += 1
 

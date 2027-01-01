@@ -1,0 +1,33 @@
+[
+  {
+    "id": "battle_lesson",
+    "quiver": 2,
+    "title": "Battle Lesson",
+    "steps": [
+      {"events": ["guard"], "seconds": 0.25, "detail": "Raise your shield\nEquip sword (1) and hold Z"},
+      {"events": ["dialogue:four_hits", "dialogue:pulled_blow"], "detail": "Finish sparring with Daemon\nStrike with X while his guard is down"},
+      {"events": ["arrow:warrior", "arrow:target"], "detail": "Practice archery\nBow (2) + X on a warrior or red target"}
+    ]
+  },
+  {
+    "id": "road_to_the_pit",
+    "quiver": 3,
+    "title": "Road to the Pit",
+    "steps": [
+      {"events": ["walk:kings_landing"], "detail": "Walk to King's Landing\nFollow the road through the city gate"},
+      {"events": ["mount:horse"], "detail": "Find the stable west of the castle\nPress E beside a horse"},
+      {"events": ["ride:dragon_pit"], "detail": "Ride to the Dragon Pit\nTake the east road from the Lower Ward"}
+    ]
+  },
+  {
+    "id": "blood_and_fire",
+    "quiver": 5,
+    "title": "Blood and Fire",
+    "steps": [
+      {"events": ["near:valerion"], "detail": "Dismount with E and find Valerion\nLook for the teal ring on the map"},
+      {"events": ["mount:valerion"], "detail": "Mount Valerion\nPress E beside him when the pit is calm"},
+      {"events": ["flight:valerion"], "detail": "Take your first flight\nRide into open space and press Space"}
+    ],
+    "completion": "First flight complete\nYou and Valerion rule the skies"
+  }
+]

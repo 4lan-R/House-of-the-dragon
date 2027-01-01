@@ -1,6 +1,7 @@
 """Launch House of Dragons."""
 
 import argparse
+from pathlib import Path
 
 from game.core.settings import GAME_TITLE, WINDOW_SIZE
 
@@ -35,11 +36,12 @@ def main() -> None:
 
         run(app, game)
     else:
-        game.begin_prologue()
         if args.check_launch:
+            game.begin_prologue()
             game.prologue.advance(0.1)
             app.graphicsEngine.renderFrame()
             return
+        game.start_campaign(Path.home() / ".house-of-dragons" / "quests.json")
         mouse.locked = True
         app.run()
 

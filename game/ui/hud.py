@@ -153,7 +153,10 @@ class Hud:
             background=True,
             enabled=False,
         )
-        self.quest_panel = Entity(parent=camera.ui, position=(0.58, 0.285, 0), enabled=True)
+        self.capacity = MAX_ARROWS
+        self.quest_panel = Entity(
+            parent=camera.ui, position=(0.58, 0.285, 0), enabled=True
+        )
         tile(self.quest_panel, 0, 0, 0.01, 0.46, 0.118, "#181422")
         tile(self.quest_panel, -0.225, 0, -0.01, 0.012, 0.118, "#d9ad67")
         tile(self.quest_panel, -0.225, 0.035, -0.02, 0.072, 0.072, "#d9ad67")
@@ -215,12 +218,12 @@ class Hud:
         self.show_line(self.playback.training(combat, dt))
 
     def weapon(self, equipped: str, hits: int, ammo: int) -> None:
-        if self.last_weapon != (equipped, hits, ammo):
-            self.last_weapon = (equipped, hits, ammo)
+        if self.last_weapon != (equipped, hits, ammo, self.capacity):
+            self.last_weapon = (equipped, hits, ammo, self.capacity)
             self.reticle.enabled = equipped == "2"
             label = {"1": "SWORD", "2": "BOW", "": "UNARMED"}[equipped]
             self.loadout.text = (
-                f"{label}     ARROWS  {ammo}/{MAX_ARROWS}     HITS  {hits}"
+                f"{label}     ARROWS  {ammo}/{self.capacity}     HITS  {hits}"
             )
 
     def mount_health(self, mount, *, dragon=False, energy=0):
