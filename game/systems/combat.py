@@ -29,6 +29,7 @@ class Combat:
         self.encounter.reset()
         for i, npc in enumerate(self.actors):
             npc.enabled = True
+            npc.set_opaque(True)
             npc.opacity = 1
             for part in (*npc.fade_parts, *npc.gear_parts):
                 part.alpha = 1

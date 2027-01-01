@@ -99,6 +99,8 @@ def camera_limit(obstacles, focus, offset, length: float, dt: float) -> float:
             item.opacity += max(-step, min(step, target - item.opacity))
             if abs(item.opacity - target) < 0.001:
                 item.opacity = target
+            if hasattr(item, "set_opaque"):
+                item.set_opaque(item.opacity == 1)
             for part in getattr(item, "fade_parts", (item,)):
                 part.alpha = item.opacity
             for part in getattr(item, "gear_parts", ()):

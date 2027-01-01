@@ -191,6 +191,7 @@ class Horse(Entity):
     def __init__(self, parent, breed=BREEDS["King's Landing"], coat_index=0):
         coat = breed.coats[coat_index]
         super().__init__(
+            add_to_scene_entities=False,
             parent=parent,
             y=breed.saddle,
             model=voxel_mesh(lambda b: horse(b, breed, coat)),

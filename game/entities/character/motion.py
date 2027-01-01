@@ -32,6 +32,7 @@ class Motion:
             self.bowstring(0)
         self.live = True
         self.needs_pose = True
+        self.pose_elapsed = 0.0
 
     def bowstring(self, draw):
         bow = self.gear.bow
@@ -50,6 +51,7 @@ class Motion:
         body, gear = self.body, self.gear
         mounted = body.mount is not None
         if getattr(body, "dormant", False) and not self.needs_pose:
+            self.pose_elapsed = 0.0
             return
         hero = body is combat.player.body
         if body in combat.damage.falls or not (
@@ -64,6 +66,22 @@ class Motion:
         if not body.enabled or dt <= 0:
             return
 
+        # Accumulate visual time only. Patrol movement and attacks still tick
+        # at full rate, and combat immediately restores full pose updates.
+        self.pose_elapsed += dt
+        if (
+            not hero
+            and body.waiting
+            and not self.needs_pose
+            and hasattr(body, "patrol_dir")
+        ):
+            hero_pos = combat.player.body.position
+            if (
+                body.position - hero_pos
+            ).lengthSquared() > 16**2 and self.pose_elapsed < 1 / 15:
+                return
+        dt = self.pose_elapsed
+        self.pose_elapsed = 0.0
         self.needs_pose = False
         delta = body.position - self.previous
         self.previous = body.position

@@ -1,8 +1,12 @@
 """Reusable equipment models in character-local coordinates."""
 
+from functools import lru_cache
+
 from ursina import Entity, color
 
 from .animations import shield_pose, sword_pose
+from .base import instance
+from .mesh import voxel_mesh
 
 
 def arm_sentry(body, *, archer=False, shield=False):
@@ -73,42 +77,67 @@ def make_shield(body):
     return shield
 
 
-def make_sword(body):
-    grip = grip_node(body, position=(0.40, 0.61, 0.14))
-    kind = getattr(body, "weapon_kind", "sword")
+def draw_weapon(kind, piece):
+    if kind == "bow":
+        piece((0, 0, 0), (0.08, 0.32, 0.09), "#552a2b")
+        for side in (-1, 1):
+            for i in range(5):
+                piece(
+                    (0, side * (0.18 + 0.104 * i), -0.014 * i * i),
+                    (0.076, 0.12, 0.093),
+                    "#ffbf57" if i in (0, 4) else "#a55828",
+                )
+        return
     if kind in ("axe", "spear"):
         length = 1.65 if kind == "spear" else 1.12
-        block(grip, (0, 0.98 - length / 2, 0), (0.074, length, 0.074), "#73432b")
+        piece((0, 0.98 - length / 2, 0), (0.074, length, 0.074), "#73432b")
         if kind == "axe":
-            block(grip, (0, 0.96, 0), (0.15, 0.26, 0.46), "#88939c")
-            block(grip, (0, 0.96, 0.25), (0.11, 0.43, 0.13), "#dde3e9")
+            piece((0, 0.96, 0), (0.15, 0.26, 0.46), "#88939c")
+            piece((0, 0.96, 0.25), (0.11, 0.43, 0.13), "#dde3e9")
         else:
-            block(grip, (0, 0.93, 0), (0.14, 0.12, 0.14), "#e8ac3c")
+            piece((0, 0.93, 0), (0.14, 0.12, 0.14), "#e8ac3c")
             for i in range(4):
                 w = 0.16 - i * 0.035
-                block(grip, (0, 1 + i * 0.105, 0), (w, 0.11, w), "#dae5ed")
-        return grip
-    block(grip, (0, 0, 0), (0.065, 0.34, 0.07), "#71383a")
-    block(grip, (0, -0.17, 0), (0.095, 0.08, 0.09), "#ffc35f")
-    block(grip, (0, 0.16, 0), (0.36, 0.07, 0.10), "#e39b36")
-    block(grip, (0, 0.16, 0), (0.09, 0.105, 0.12), "#cd273b")
-    block(grip, (0, 0.64, 0), (0.122, 0.90, 0.06), "#a6c5e5")
-    block(grip, (0.045, 0.64, 0), (0.038, 0.90, 0.065), "#effaff")
-    block(grip, (0, 1.14, 0), (0.069, 0.10, 0.05), "#e8faff")
+                piece((0, 1 + i * 0.105, 0), (w, 0.11, w), "#dae5ed")
+        return
+    piece((0, 0, 0), (0.065, 0.34, 0.07), "#71383a")
+    piece((0, -0.17, 0), (0.095, 0.08, 0.09), "#ffc35f")
+    piece((0, 0.16, 0), (0.36, 0.07, 0.10), "#e39b36")
+    piece((0, 0.16, 0), (0.09, 0.105, 0.12), "#cd273b")
+    piece((0, 0.64, 0), (0.122, 0.90, 0.06), "#a6c5e5")
+    piece((0.045, 0.64, 0), (0.038, 0.90, 0.065), "#effaff")
+    piece((0, 1.14, 0), (0.069, 0.10, 0.05), "#e8faff")
+
+
+@lru_cache(maxsize=4)
+def weapon_mesh(kind):
+    # Fixed parts share a single draw call. Bow strings still move independently.
+    def draw(box):
+        def piece(position, size, tint):
+            box(*position, *size, tint[1:])
+
+        draw_weapon(kind, piece)
+
+    return voxel_mesh(draw, shaded=False)
+
+
+def weapon_grip(body, position, kind):
+    grip = grip_node(body, position=position)
+    Entity(
+        add_to_scene_entities=False,
+        parent=grip.visual,
+        model=instance(weapon_mesh(kind)),
+        double_sided=True,
+    )
     return grip
 
 
+def make_sword(body):
+    return weapon_grip(body, (0.40, 0.61, 0.14), getattr(body, "weapon_kind", "sword"))
+
+
 def make_bow(body):
-    grip = grip_node(body, position=(0.44, 0.74, 0.22))
-    block(grip, (0, 0, 0), (0.08, 0.32, 0.09), "#552a2b")
-    for side in (-1, 1):
-        for i in range(5):
-            block(
-                grip,
-                (0, side * (0.18 + 0.104 * i), -0.014 * i * i),
-                (0.076, 0.12, 0.093),
-                "#ffbf57" if i in (0, 4) else "#a55828",
-            )
+    grip = weapon_grip(body, (0.44, 0.74, 0.22), "bow")
     grip.strings = [
         block(grip, (0, side * 0.3, -0.24), (0.014, 0.014, 0.6), "#fce9bd")
         for side in (-1, 1)

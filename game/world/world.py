@@ -4,6 +4,7 @@ from random import Random
 
 from ursina import Entity, Mesh, destroy
 
+from game.entities.detail import with_detail
 from game.world import kings_landing, ocean
 from game.world.catalog import WORLDS
 from game.world.frontier import ORIGIN, ROCKS, absolute
@@ -115,6 +116,9 @@ def build(city=None) -> tuple[Entity, list]:
         nonlocal vertices, triangles, colors, boxes
         bounds = tuple((min(axis), max(axis)) for axis in zip(*vertices))
         mesh = Mesh(vertices=vertices, triangles=triangles, colors=colors)
+        if kind in ("house", "cottage"):
+            center = tuple((low + high) / 2 for low, high in bounds)
+            mesh = with_detail(mesh, 52, 0.45, center)
         item = Entity(
             add_to_scene_entities=False,
             parent=world,

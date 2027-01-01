@@ -1,7 +1,7 @@
 from ursina import Mesh
 
 
-def voxel_mesh(draw) -> Mesh:
+def voxel_mesh(draw, *, shaded=True) -> Mesh:
     vertices, triangles, colors = [], [], []
 
     def box(x, y, z, w, h, d, tint):
@@ -20,6 +20,8 @@ def voxel_mesh(draw) -> Mesh:
             (1, 5, 6, 2),
         )
         for face, light in zip(faces, (0.55, 1, 0.88, 1, 0.72, 0.82)):
+            if not shaded:
+                light = 1
             n = len(vertices)
             vertices.extend(corners[i] for i in face)
             colors.extend([tuple(c * light for c in rgb) + (1,)] * 4)

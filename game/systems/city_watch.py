@@ -172,7 +172,8 @@ class CityWatch:
             update_hitbox(g)
 
 
-def wall_step(guard, player, step, radius, grid):
+def wall_step(guard, player, step, radius, grid=None):
+    """Combat archers move outside the patrol pass and use live collisions."""
     axis = guard.wall_axis
     point = guard.position
     setattr(point, axis, getattr(point, axis) + step)

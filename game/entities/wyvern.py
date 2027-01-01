@@ -22,7 +22,11 @@ from game.entities.wyvern_style import (
 
 def part(parent, draw, position=(0, 0, 0)):
     return Entity(
-        parent=parent, position=position, model=voxel_mesh(draw), double_sided=True
+        add_to_scene_entities=False,
+        parent=parent,
+        position=position,
+        model=voxel_mesh(draw),
+        double_sided=True,
     )
 
 

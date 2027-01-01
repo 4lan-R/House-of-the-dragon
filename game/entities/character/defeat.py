@@ -18,6 +18,7 @@ def ease(value):
 class Defeat:
     def __init__(self, body, gear, world):
         self.body = body
+        body.clearTransparency()
         self.elapsed = 0
         self.start = Vec3(body.position)
         self.floor = max(-8, world.clearance(body.x, body.z, body.y)[0])

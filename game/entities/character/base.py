@@ -1,6 +1,6 @@
 """Shared humanoid rig. +Z faces forward and the origin is between the feet."""
 
-from panda3d.core import NodePath
+from panda3d.core import NodePath, TransparencyAttrib
 from ursina import Entity
 
 from . import body
@@ -15,9 +15,19 @@ def instance(mesh) -> NodePath:
 
 
 class Character(Entity):
+    def set_opaque(self, opaque):
+        # Ursina normally draws transparent models in two passes.
+        if opaque:
+            self.setTransparency(TransparencyAttrib.M_none, 1)
+        else:
+            self.clearTransparency()
+
     def __init__(self, style: Appearance, **kwargs):
         super().__init__(
-            model=instance(body.torso(style.outfit)), double_sided=True, **kwargs
+            add_to_scene_entities=False,
+            model=instance(body.torso(style.outfit)),
+            double_sided=True,
+            **kwargs,
         )
         self.style = style
         self.mount = None

@@ -24,6 +24,7 @@ DRAGON = (
 
 def tile(parent, x, y, z, width, height, tint, *, left=False):
     return Entity(
+        add_to_scene_entities=False,
         parent=parent,
         model="quad",
         position=(x, y, z),

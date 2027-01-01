@@ -7,7 +7,9 @@ from unittest.mock import Mock, patch
 from ursina import Vec3
 
 from game.core import settings as cfg
+from game.systems.collision import CollisionWorld
 from game.systems.damage import Damage
+from game.systems.enemy_ai import EnemyAI
 from game.systems.projectiles import advance_friendly, advance_hostile
 from game.systems.waves import Encounter
 
@@ -37,6 +39,24 @@ class CombatTests(TestCase):
         self.weapons.try_block.return_value = False
         self.damage = Damage(self.player, self.weapons, self.encounter)
         self.damage.splash = Mock()
+
+    def test_wall_archer_retreats_during_combat_without_patrol_grid(self):
+        self.player.collisions = CollisionWorld(surface=lambda x, z: 6)
+        self.player.body.position = Vec3(3, 6, 0)
+        self.player.body.x = 3
+        archer = Fighter(bow=SimpleNamespace())
+        archer.wall_axis = "x"
+        archer.home = Vec3(0, 6, 0)
+        archer.position = Vec3(archer.home)
+        archer.x = archer.attack_time = 0
+        archer.delay = 1
+        archer.blade_guard = archer.retreating = archer.seek_shot = False
+
+        EnemyAI(self.player, self.damage, []).tick([archer], 0.04)
+
+        self.assertTrue(archer.retreating)
+        self.assertAlmostEqual(archer.position.x, -cfg.ARCHER_RETREAT_SPEED * 0.04)
+        self.assertEqual(archer.position.y, 6)
 
     def test_first_hit_reorders_roster_without_duplicates(self):
         e = self.encounter
