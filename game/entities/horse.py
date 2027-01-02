@@ -1,7 +1,7 @@
 """Regional horses. Dimensions are in blocks relative to the saddle joint."""
 
 from dataclasses import dataclass
-from math import sin
+from math import cos, sin
 
 from ursina import Entity
 
@@ -202,6 +202,7 @@ class Horse(Entity):
         self.hp = self.max_hp = breed.health
         self.phase = 0
         self.speed = 0
+        self.gallop = 0
         self.hooves = []
         for side in (-1, 1):
             for end in (-1, 1):
@@ -215,9 +216,23 @@ class Horse(Entity):
                     ),
                     double_sided=True,
                 )
-                self.hooves.append((leg, side * end))
+                self.hooves.append((leg, side, end))
 
-    def stride(self, distance):
-        self.phase += distance * 3.6 / self.breed.saddle
-        for leg, sign in self.hooves:
-            leg.rotation_x = sign * 23 * sin(self.phase) if distance else 0
+    def stride(self, distance, gallop=0):
+        self.gallop = gallop if distance else 0
+        run = self.gallop
+        self.phase += distance * (3.6 - 1.65 * run) / self.breed.saddle
+        phase = self.phase
+        # Fore and hind pairs gather, then extend with a leading hoof on each side.
+        lift = run * (0.055 + 0.075 * cos(2 * phase))
+        self.model.setY(lift)
+        self.model.setP(4 * run * sin(phase))
+        for leg, side, end in self.hooves:
+            beat = phase + side * 0.29 + end * 0.18
+            walk = side * end * 23 * sin(phase) if distance else 0
+            reach = end * 39 * sin(beat) + 9 * cos(beat)
+            leg.rotation_x = walk + (reach - walk) * run
+            leg.y = lift + run * (
+                0.12 * max(0, end * cos(beat)) - 0.08 * end * sin(phase)
+            )
+        return lift

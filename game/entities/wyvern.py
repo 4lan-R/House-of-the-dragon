@@ -250,12 +250,14 @@ class Wing(Entity):
     def __init__(self, parent, side):
         super().__init__(parent=parent, double_sided=True)
         self.side = side
+        self.torn = False
         folded = self.geometry(False)
         opened = self.geometry(True)
         self.model = Mesh(vertices=folded, triangles=self.triangles, colors=self.colors)
         self.start = [axis for v in folded for axis in v]
         self.delta = [axis for a, b in zip(folded, opened) for axis in b - a]
-        self.last = 0
+        self.last = None
+        self.pose(0)
 
     def geometry(self, opened):
         style = self.parent.style
@@ -309,42 +311,31 @@ class Wing(Entity):
         vertices = [Vec3(*v) for v in mesh.vertices]
         self.triangles = list(mesh.triangles)
         self.colors = list(mesh.colors)
+        self.membrane_start = len(vertices)
         for panel, (a, b) in enumerate(pairwise(tips)):
-            if style is VEGAAR:
-                # A ring of triangles around a ragged opening. Matching wrist weights
-                # keep the holes open during folding, flight and claw strikes.
-                rim = [
-                    wrist,
-                    (wrist + a) / 2,
-                    a,
-                    (a + b) * 0.42 + wrist * 0.16,
-                    b,
-                    (b + wrist) / 2,
-                ]
-                center = (wrist + a + b) / 3
-                n = len(vertices)
-                for k, (point_on_edge, weight) in enumerate(
-                    zip(rim, (1, 0.5, 0, 0.16, 0, 0.5))
-                ):
-                    r = (0.22, 0.46, 0.31, 0.36, 0.26, 0.51)[
-                        (k + panel + self.side) % 6
-                    ]
-                    vertices.extend(
-                        (point_on_edge, center + (point_on_edge - center) * r)
-                    )
-                    weights.extend((weight, (1 - r) / 3 + weight * r))
-                    for tint in (style.membrane[k % 4], style.ridge):
-                        self.colors.append((*[c / 255 for c in bytes.fromhex(tint)], 1))
-                    u, v = n + 2 * k, n + 2 * ((k + 1) % 6)
-                    self.triangles.extend(((u, v, u + 1), (v, v + 1, u + 1)))
-                continue
+            # A ring of triangles around a ragged opening. Matching wrist weights
+            # keep the holes open during folding, flight and claw strikes.
+            rim = [
+                wrist,
+                (wrist + a) / 2,
+                a,
+                (a + b) * 0.42 + wrist * 0.16,
+                b,
+                (b + wrist) / 2,
+            ]
+            center = (wrist + a + b) / 3
             n = len(vertices)
-            weights.extend([1, 0, 0.16, 0])
-            vertices.extend([wrist, a, (a + b) * 0.42 + wrist * 0.16, b])
-            self.triangles.extend([(n, n + 1, n + 2), (n, n + 2, n + 3)])
-            self.colors.extend(
-                (*[c / 255 for c in bytes.fromhex(tint)], 1) for tint in style.membrane
-            )
+            for k, (point_on_edge, weight) in enumerate(
+                zip(rim, (1, 0.5, 0, 0.16, 0, 0.5))
+            ):
+                r = (0.22, 0.46, 0.31, 0.36, 0.26, 0.51)[(k + panel + self.side) % 6]
+                vertices.extend((point_on_edge, center + (point_on_edge - center) * r))
+                weights.extend((weight, (1 - r) / 3 + weight * r))
+                inner = style.ridge if style is VEGAAR else style.membrane[2]
+                for tint in (style.membrane[k % 4], inner):
+                    self.colors.append((*[c / 255 for c in bytes.fromhex(tint)], 1))
+                u, v = n + 2 * k, n + 2 * ((k + 1) % 6)
+                self.triangles.extend(((u, v, u + 1), (v, v + 1, u + 1)))
         self.weights = weights
         return vertices
 
@@ -368,6 +359,21 @@ class Wing(Entity):
         self.upload(positions)
 
     def upload(self, positions):
+        # Each panel alternates six outer and inner vertices. Closing the inner
+        # ring to a single point fills the panel without rebuilding the mesh.
+        elder = self.parent.style is VEGAAR
+        if self.torn == elder:
+            for start in range(self.membrane_start * 3, len(positions), 36):
+                for axis in range(start, start + 3):
+                    center = (
+                        positions[axis] + positions[axis + 12] + positions[axis + 24]
+                    ) / 3
+                    for i in range(axis + 3, axis + 36, 6):
+                        if elder:
+                            # Vegaar has old tears even at full health.
+                            positions[i] = center + (positions[i] - center) * 1.4
+                        else:
+                            positions[i] = center
         upload_positions(self.model, positions)
 
 
@@ -671,7 +677,14 @@ class Wyvern(Entity):
             spread = max(spread, 0.65 * recoil)
         if self.style is GOLD:
             spread += flame
+        torn = (
+            hasattr(self, "max_hp")
+            and getattr(self, "hp", self.max_hp) * 4 <= self.max_hp
+        )
         for wing in self.wings:
+            if wing.torn != torn:
+                wing.torn = torn
+                wing.last = None
             wing.scale_y = 1
             wing.pose(flight or spread * (0.94 + 0.06 * sin(progress * 6 * pi)))
         for i, segment in enumerate(self.tail):

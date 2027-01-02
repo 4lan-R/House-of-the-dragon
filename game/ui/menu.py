@@ -1,5 +1,6 @@
 """Pause overlay with a controls reference and interactive world map."""
 
+from panda3d.core import WindowProperties
 from PIL import ImageDraw
 from ursina import (
     Button,
@@ -41,7 +42,7 @@ CONTROLS = (
     ("Mouse", "Look around", "O", "Toggle lock"),
     ("Wheel", "Zoom", "E", "Refill / Train"),
     ("Esc", "Pause / Resume", "F", "Guard drill"),
-    ("M", "Maps", "R", "Restart"),
+    ("M", "Maps", "R", "Retry checkpoint"),
     ("E", "Mount / Dismount", "Shift", "Gallop"),
     ("X / Z", "Fire / Claws", "F", "Land"),
     ("Space", "Take off / Rise", "Ctrl", "Descend"),
@@ -86,8 +87,24 @@ def button(parent, title, x, y, width, callback, tint="#332e40"):
     return control
 
 
+def set_cursor_lock(locked):
+    # Ursina's mouse.locked setter resubmits the entire startup window, including
+    # its original size and origin. Only request the two cursor properties.
+    props = WindowProperties()
+    props.set_mouse_mode(
+        WindowProperties.M_confined if locked else WindowProperties.M_absolute
+    )
+    props.set_cursor_hidden(locked)
+    application.base.win.requestProperties(props)
+    mouse._locked = locked
+    mouse._locked_mouse_last_frame = True
+
+
 class PauseMenu:
-    def __init__(self, start_pit, start_city, locate, start_dragon, start_region):
+    def __init__(
+        self, start_pit, start_city, locate, start_dragon, start_region, new_campaign
+    ):
+        self.new_campaign = new_campaign
         self.start_region = start_region
         self.start_dragon = start_dragon
         self.locate = locate
@@ -119,8 +136,48 @@ class PauseMenu:
         self.maps_tab = button(
             root, "Maps", -0.46, -0.006, 0.278, lambda: self.show("maps")
         )
+        self.new_game = button(
+            root, "New Game", -0.46, -0.086, 0.278, lambda: self.show("new_game")
+        )
         button(root, "Resume", -0.46, -0.187, 0.278, self.close)
         button(root, "Quit game", -0.46, -0.267, 0.278, application.quit)
+        self.confirm_game = Entity(parent=root, enabled=False)
+        label(self.confirm_game, "Start a new game?", 0.17, 0.15, 1.55, GOLD, True)
+        label(
+            self.confirm_game,
+            "This replaces your current save.",
+            0.17,
+            0.065,
+            1.06,
+            CREAM,
+            True,
+        )
+        label(
+            self.confirm_game,
+            "Quest progress, gold and rewards will be lost.",
+            0.17,
+            0.018,
+            0.96,
+            MUTED,
+            True,
+        )
+        self.cancel_game = button(
+            self.confirm_game,
+            "Cancel",
+            0.001,
+            -0.105,
+            0.28,
+            lambda: self.show("settings"),
+        )
+        self.start_fresh = button(
+            self.confirm_game,
+            "Start Fresh",
+            0.34,
+            -0.105,
+            0.28,
+            self.confirm_new_game,
+            "#902a40",
+        )
         self.settings = Entity(parent=root)
         self.maps = Entity(parent=root)
         label(self.settings, "SETTINGS", -0.23, 0.312, 0.94, GOLD)
@@ -308,7 +365,7 @@ class PauseMenu:
         if self.page is None:
             self.was_locked = mouse.locked
             if self.was_locked:
-                mouse.locked = False
+                set_cursor_lock(False)
         if page == "maps":
             if self.atlas is None:
                 self.build_map()
@@ -325,19 +382,26 @@ class PauseMenu:
         self.root.scale = min(1.23, window.aspect_ratio / 1.28) if page == "maps" else 1
         self.page = page
         self.root.enabled = True
+        self.confirm_game.enabled = page == "new_game"
         self.settings.enabled = page == "settings"
         self.maps.enabled = page == "maps"
         for tab, selected in (
             (self.settings_tab, self.settings.enabled),
             (self.maps_tab, self.maps.enabled),
+            (self.new_game, self.confirm_game.enabled),
         ):
             tab.color = color.hex("#902a40" if selected else "#332e40")
+
+    def confirm_new_game(self):
+        if self.page == "new_game":
+            self.close()
+            self.new_campaign()
 
     def close(self):
         self.root.enabled = False
         self.page = None
         if self.was_locked:
-            mouse.locked = True
+            set_cursor_lock(True)
 
     def enter(self):
         self.close()

@@ -10,72 +10,56 @@ class QuestTests(unittest.TestCase):
     def setUp(self):
         self.quest = QuestManager()
 
-    def test_guard_requires_continuous_hold(self):
+    def reach(self, event):
         q = self.quest
+        while q.event != event:
+            self.assertFalse(q.finished)
+            q.emit(q.event, q.step.get("seconds", 0))
+        return q
+
+    def test_guard_requires_continuous_hold(self):
+        q = self.reach("guard")
         q.guard(True, 0.2)
         q.guard(False, 0.01)
         q.guard(True, 0.1)
-        self.assertEqual(q.stage, 0)
+        self.assertEqual(q.event, "guard")
         q.guard(True, 0.15)
-        self.assertEqual(q.stage, 1)
+        self.assertEqual(q.event, "slash")
 
     def test_early_events_are_discarded(self):
         q = self.quest
-        q.emit("dialogue:four_hits")
-        q.emit("arrow:warrior")
-        q.guard(True, 0.25)
-        self.assertEqual(q.stage, 1)
-        q.emit("dialogue:opening")
-        self.assertEqual(q.stage, 1)
-        q.emit("dialogue:four_hits")
-        self.assertEqual(q.stage, 2)
-        self.assertFalse(q.completed)
-        q.emit("arrow:warrior")
-        self.assertEqual(q.completed, {"battle_lesson"})
-        self.assertEqual(q.current["id"], "road_to_the_pit")
-        self.assertEqual(q.stage, 0)
+        for event in ("land", "rings", "guard", "map", "journal"):
+            q.emit(event, 2)
+        self.assertEqual(q.event, "look")
+        self.assertEqual(len(q.chapters), 7)
+        self.assertEqual(len(q.current["steps"]), 35)
+        self.assertEqual(len(q.chain), 1)
 
-    def test_recovery_and_first_flight(self):
-        q = self.quest
-        q.guard(True, 0.25)
-        q.emit("dialogue:pulled_blow")
-        q.emit("arrow:target")
-        q.emit("mount:horse")
-        q.emit("ride:dragon_pit")
-        q.emit("mount:valerion")
-        self.assertEqual(q.stage, 0)
-        q.emit("walk:kings_landing")
-        q.emit("ride:dragon_pit")
-        self.assertEqual(q.stage, 1)
-        q.emit("mount:horse")
-        q.emit("near:valerion")
-        self.assertEqual(q.stage, 2)
-        q.emit("ride:dragon_pit")
-        self.assertEqual(q.current["id"], "blood_and_fire")
-        q.emit("flight:valerion")
-        q.emit("near:valerion")
-        q.emit("near:valerion")
-        self.assertEqual(q.stage, 1)
-        q.emit("mount:valerion")
-        self.assertFalse(q.finished)
-        q.emit("flight:valerion")
-        q.emit("flight:valerion")
-        self.assertTrue(q.finished)
-        self.assertEqual(
-            q.completed, {"battle_lesson", "road_to_the_pit", "blood_and_fire"}
-        )
-        self.assertIn("complete", q.detail)
+    def test_distinct_targets_and_reset(self):
+        q = self.reach("targets")
+        for token in (0, 1, 1, 0):
+            q.emit("targets", token=token)
+        self.assertEqual(q.progress, [0, 1])
+        q.emit("targets", token=2)
+        self.assertEqual(q.event, "refill")
         q.reset()
-        self.assertFalse(q.completed)
-        self.assertIn("sword", q.detail)
-        self.assertIn("1/3", q.title)
+        self.assertEqual(q.event, "look")
+        self.assertEqual(q.progress, [])
 
-    def test_reset_clears_partial_hold(self):
-        q = self.quest
-        q.guard(True, 0.2)
-        q.reset()
-        q.guard(True, 0.1)
-        self.assertEqual(q.stage, 0)
+    def test_legacy_campaign(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "quests.json"
+            path.write_text(
+                '{"version":1,"quest":"road_to_the_pit","event":"mount:horse"}'
+            )
+            self.assertTrue(self.quest.connect(path))
+            self.assertEqual(self.quest.event, "mount:horse")
+            self.assertEqual(self.quest.gold, 5)
+            self.assertEqual(self.quest.bonus, 2)
+            path.write_text('{"version":1,"quest":"blood_and_fire","event":null}')
+            self.assertTrue(self.quest.connect(path))
+            self.assertTrue(self.quest.finished)
+            self.assertEqual(self.quest.gold, 15)
 
     def test_each_checkpoint_restores_without_repeating_rewards(self):
         with TemporaryDirectory() as folder:
@@ -85,7 +69,11 @@ class QuestTests(unittest.TestCase):
             self.assertFalse(q.connect(path))
             for entry in q.chain:
                 for step in entry["steps"]:
-                    q.emit(step["events"][0], step.get("seconds", 0))
+                    for _ in range(step.get("count", 1)):
+                        q.emit(step["events"][0], step.get("seconds", 0))
+                        partial = QuestManager()
+                        self.assertTrue(partial.connect(path))
+                        self.assertEqual(partial.progress, q.progress)
                     restored = QuestManager(awards.append)
                     self.assertTrue(restored.connect(path))
                     self.assertEqual(restored.title, q.title)
@@ -97,7 +85,7 @@ class QuestTests(unittest.TestCase):
             q.emit("flight:valerion")
             self.assertEqual(awards, q.chain)
             self.assertEqual(q.bonus, 10)
-            self.assertEqual(q.gold, 15)
+            self.assertEqual(q.gold, 5)
             q.reset()
             fresh = QuestManager()
             self.assertFalse(fresh.connect(path))
@@ -110,7 +98,7 @@ class QuestTests(unittest.TestCase):
             path.write_text("{", encoding="utf8")
             self.assertFalse(self.quest.connect(path))
             self.assertTrue(self.quest.save_error)
-            self.quest.guard(True, 0.25)
+            self.quest.emit("look")
             self.assertFalse(self.quest.save_error)
             self.assertTrue(QuestManager().connect(path))
 

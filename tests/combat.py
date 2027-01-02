@@ -11,6 +11,7 @@ def melee(game):
 
     for action in ("parry", "step", "hold", "miss"):
         game.reset()
+        game.input("1")
         npc = game.guards[0]
         hero = game.player.body
         npc.position = (0, 0, -15.6)
@@ -37,6 +38,7 @@ def melee(game):
             assert npc.attack_time and game.player.stamina == 85
 
     game.reset()
+    game.input("1")
     game.input("x")
     for expected in (1, 2):
         advance(10)
@@ -49,6 +51,7 @@ def melee(game):
     # Mashing attack into a raised blade must give the soldier a turn.
     for flank in (False, True):
         game.reset()
+        game.input("1")
         npc = game.guards[0]
         npc.position = (0, 0, -15.6)
         update_hitbox(npc)
@@ -81,6 +84,7 @@ def encounter(game):
             game.tick(Controls(), 0.025)
 
     game.reset()
+    game.input("1")
     player = game.player
     player.stamina = SWORD_COST
     game.input("x")
@@ -94,6 +98,7 @@ def encounter(game):
     game.input("x")
     assert game.weapons.ammo == 9 and player.stamina == 0
     game.reset()
+    game.input("1")
     player.stamina = BLOCK_COST * 2
     game.input("z")
     game.input("x")
@@ -107,6 +112,7 @@ def encounter(game):
     frames(60)
     assert game.weapons.guarding
     game.reset()
+    game.input("1")
     game.input("o")
     assert game.target is None
     game.input("left mouse down")
@@ -132,6 +138,7 @@ def encounter(game):
     game.tick(Controls(look_x=0.1), 0.025)
     assert game.view.yaw != yaw
     game.reset()
+    game.input("1")
     hero.position = (0, 0, 0)
     game.weapons.strike(first)
     game.input("z")
@@ -229,6 +236,7 @@ def encounter(game):
 
     for guard, yaw, health in ((True, 0, 100), (False, 0, 90), (True, 180, 90)):
         game.reset()
+        game.input("1")
         unlock_archer()
         for n in combat.actors:
             n.enabled = n == archer
@@ -254,6 +262,7 @@ def encounter(game):
     assert archer.hp == 50 and combat.encounter.active and game.weapons.ammo == 9
     assert combat.damage.pixels
     game.reset()
+    game.input("1")
     enemy = game.guards[0]
     for n in combat.actors:
         n.enabled = n == enemy
@@ -303,6 +312,7 @@ def encounter(game):
     # A frontal hit on the raised shield invites a counter. Catching the
     # counter gives the player an opening without costing health.
     game.start_pit()
+    game.input("1")
     trainer = game.trainer
     hero.position = trainer.position + trainer.forward * 1.5
     game.view.yaw = hero.rotation_y = 0
@@ -349,4 +359,4 @@ def encounter(game):
     assert hero.rotation_x < 0 and game.trainer.rotation_x == 0
     game.input("r")
     assert not combat.damage.falls and hero.rotation_x == game.trainer.rotation_x == 0
-    assert game.weapons.sword.enabled and not game.menu.root.enabled
+    assert not game.weapons.equipped and not game.menu.root.enabled

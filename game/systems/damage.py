@@ -228,6 +228,7 @@ class Damage:
             parry = attacker is not None and self.weapons.parry_time > 0
             if parry:
                 self.weapons.parry_time = 0
+                self.weapons.emit("parry")
                 self.hit_stop = 0.075
                 attacker.attack_time = 0
                 attacker.delay = 1.05

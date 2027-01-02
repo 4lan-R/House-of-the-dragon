@@ -31,7 +31,14 @@ class Arsenal:
         self.bow = make_bow(player.body)
         self.motion = WeaponMotion(player.body, self.sword, self.shield, self.bow)
         self.targets = []
-        for x, z in [(-3, -10), (3, -10), (4, -5), (6.6, 25.6), (8.25, 25.6)]:
+        for x, z in [
+            (-3, -10),
+            (3, -10),
+            (4, -5),
+            (6.6, 25.6),
+            (8.25, 25.6),
+            (4.95, 25.6),
+        ]:
             target = Entity(position=(x, 5.25 if z > 13 else 1.25, z), rotation_z=45)
             for size, depth, tint in [
                 (1, 0.13, "#603441"),
@@ -62,7 +69,8 @@ class Arsenal:
         for target in self.targets:
             target.enabled = True
             target.respawn = 0
-        self.equip("1")
+        self.last_weapon = ""
+        self.equip("")
 
     def toggle_holster(self):
         self.equip("" if self.equipped else self.last_weapon)
@@ -152,6 +160,7 @@ class Arsenal:
             target.enabled = False
             target.respawn = 2
             if not melee and target in self.targets:
+                self.emit("targets", token=self.targets.index(target))
                 self.emit("arrow:target")
         play("impact", target.position, rate=0.83 if melee else 1)
         self.hits += 1
@@ -200,6 +209,7 @@ class Arsenal:
         self.player.body.rotation_y = yaw
         self.cooldown = SWING[-1][0] if self.sword.enabled else cfg.BOW_DELAY
         if self.sword.enabled:
+            self.emit("slash")
             self.combo = (self.combo + 1) % 3 if self.chain_time else 0
             self.chain_time = 0.82
             self.approach = self.opponent(yaw, target)

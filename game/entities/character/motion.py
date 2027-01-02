@@ -24,6 +24,7 @@ class Motion:
     def reset(self):
         for node in self.nodes:
             node.clearTransform()
+        self.transition = None
         self.previous = self.body.position
         self.phase = self.forward = self.side = self.air = self.land = 0
         self.clock = self.body.x * 0.67
@@ -33,6 +34,61 @@ class Motion:
         self.live = True
         self.needs_pose = True
         self.pose_elapsed = 0.0
+
+    def change_seat(self, origin, mounting, width=0.31, dragon=False):
+        body = self.body
+        self.previous = body.position
+        side = 1 if (origin - body.position).dot(body.right) >= 0 else -1
+        if not mounting:
+            side = -side
+        # Keep the rider alongside a horse that starts moving during the climb.
+        start = origin - body.position if mounting else origin
+        self.transition = (start, mounting, side, width, dragon)
+        self.seat_time = 0
+
+    def seat_pose(self, dt, lift):
+        origin, mounting, side, width, dragon = self.transition
+        self.seat_time += dt
+        t = min(1, self.seat_time / (0.65 if dragon else 0.55))
+        if t >= 1:
+            self.transition = None
+            return
+        body = self.body
+        progress = t if mounting else 1 - t
+        seated = ease(progress)
+        arc = sin(pi * progress)
+        # Rise on the near foot, cross the saddle, then settle into the seat.
+        delta = origin - Vec3(0, lift, 0) if mounting else origin - body.position
+        offset = delta * (1 - ease(t))
+        offset.y = delta.y * (1 - ease(t * 1.4) if mounting else ease((1 - t) * 1.4))
+        offset.y += (0.46 if dragon else 0.32) * arc
+        local = body.getRelativeVector(body.parent, offset)
+        for part in body.fade_parts:
+            part.model.setPos(body, part.model.getPos(body) + local)
+        for item in (self.gear.sword, self.gear.shield, self.gear.bow):
+            if item is not None and item.enabled:
+                item.visual.setPos(body, item.visual.getPos(body) + local)
+        self.swing_leg(progress, side, width, seated, arc, mounting)
+
+    def swing_leg(self, progress, side, width, seated, arc, mounting):
+        body = self.body
+        body.model.setP(body.model.getP() - 22 * arc)
+        body.model.setR(body.model.getR() + side * 14 * arc)
+        for sign, arm, leg in (
+            (-1, body.left_arm, body.left_leg),
+            (1, body.right_arm, body.right_leg),
+        ):
+            swing = sin(pi * ease((progress - 0.22) / 0.7)) if sign != side else 0
+            arm.model.setP(arm.model.getP() + 48 * arc)
+            leg.model.setX(
+                leg.model.getX()
+                + sign * width * (seated - int(mounting))
+                + side * 0.34 * swing
+            )
+            leg.model.setY(leg.model.getY() + 0.36 * swing + 0.1 * arc)
+            leg.model.setZ(leg.model.getZ() - 0.38 * swing)
+            leg.model.setP(28 * seated + 35 * arc - 62 * swing)
+            leg.model.setR(leg.model.getR() + sign * 54 * swing)
 
     def bowstring(self, draw):
         bow = self.gear.bow
@@ -172,6 +228,7 @@ class Motion:
                 reach * self.forward
                 + sign * (0.14 * self.air + 0.085 * cut + 0.045 * brace),
             )
+            leg.model.setR(0)
             leg.model.setP(-sign * (step * self.forward * 14 + 17 * self.air))
 
         swing = 21 * step * self.forward
@@ -218,11 +275,19 @@ class Motion:
             )
         if bow:
             self.bowstring(draw)
+        lift = 0
         if body.mount:
-            body.mount.stride(speed * dt)
-            lift = body.mount.breed.saddle + 0.035 * sin(2 * body.mount.phase) * min(
-                1, speed
+            horse = body.mount
+            run = ease(
+                (speed - cfg.HORSE_WALK_SPEED)
+                / (cfg.HORSE_RUN_SPEED - cfg.HORSE_WALK_SPEED)
             )
+            rise = horse.stride(speed * dt, run)
+            lift = (
+                horse.breed.saddle + rise + 0.035 * sin(2 * horse.phase) * min(1, speed)
+            )
+            body.model.setP(body.model.getP() - 13 * run)
+            body.head.model.setZ(body.head.model.getZ() + 0.15 * run)
             if getattr(body, "knight", False):
                 body.lance_pose()
             for part in body.fade_parts:
@@ -235,3 +300,5 @@ class Motion:
                     sign * (body.mount.breed.width / 2 - 0.075), lift - 0.12, 0.12
                 )
                 leg.model.setP(28)
+        if self.transition:
+            self.seat_pose(dt, lift)

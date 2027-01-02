@@ -1,5 +1,7 @@
 """Offscreen tests for the two mounted attacks and their shared stamina."""
 
+from array import array
+
 from ursina import Ursina, Vec3
 
 from game.core.game import Game
@@ -157,6 +159,20 @@ def run():
     ride.phase = "air"
     advance(3)
     assert not ride.attacks.counters and not any(bit.enabled for bit in other.fire)
+
+    def has_holes(wing):
+        data = wing.model.geomNode.get_geom(0).get_vertex_data().get_array(0)
+        coords = array("f", data.get_handle().get_data())
+        return all(
+            coords[i : i + 3] != coords[i + 6 : i + 9]
+            for i in range(wing.membrane_start * 3 + 3, len(coords), 36)
+        )
+
+    for hp, torn in ((32, False), (31, True), (0, True), (125, False)):
+        d.hp = hp
+        for spread in (1, 0.5, 0):
+            d.pose(0, None, 0, 0, flight=spread)
+            assert all(has_holes(wing) == torn for wing in d.wings)
     print("Dragon combat passed")
 
 

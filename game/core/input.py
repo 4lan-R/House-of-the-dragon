@@ -40,7 +40,9 @@ def handle_input(game, key: str) -> None:
     if game.ride and game.ride.active and key in ("escape", "m"):
         game.ride.attacks.stop()
     if key in ("escape", "m"):
-        if game.menu.page and (key == "escape" or game.menu.page == "maps"):
+        if game.menu.page == "new_game" and key == "escape":
+            game.menu.show("settings")
+        elif game.menu.page and (key == "escape" or game.menu.page == "maps"):
             game.menu.close()
         else:
             game.menu.show("maps" if key == "m" else "settings")
@@ -74,6 +76,7 @@ def handle_input(game, key: str) -> None:
                 game.level.school.command(game.player.body)
         elif game.in_training_ground():
             game.weapons.refill()
+            game.quest.emit("refill")
     elif game.player.body.mount and key in ("space", "c"):
         return
     elif key == "c" and game.player.health and not game.weapons.swing:

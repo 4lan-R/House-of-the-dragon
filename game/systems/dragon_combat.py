@@ -222,6 +222,13 @@ class DragonCombat:
             g.combat.damage.burning.ignite(mouth + line)
         self.jet.elapsed = ride.time
         self.jet.flame(mouth + line, 1, extend=False)
+        if (
+            g.quest.event == "dragon:fire"
+            and g.level is g.city
+            and self.jet.touches(g.tutorial.dummy, mouth, line)
+            and g.combat.ai.clear_line(mouth, g.tutorial.dummy.position + Vec3(0, 1, 0))
+        ):
+            g.quest.emit("dragon:fire")
         world = g.level.collisions
         for actor in chain(g.combat.actors, world.residents, world.courtiers):
             if not actor.enabled or not getattr(actor, "hp", 1):
@@ -271,8 +278,13 @@ class DragonCombat:
         if self.swipe <= CLAW_TIME * 0.46 < before:
             reach = max(CLAW_REACH, 4.5 * d.scale_x)
             origin = d.position + Vec3(0, 0.65, 0)
-            for actor in g.combat.actors:
-                if (
+            event = "talons" if flying else "dragon:claw"
+            dummy = g.tutorial.dummy
+            targets = g.combat.actors
+            if g.quest.event == event and g.level is g.city:
+                targets = chain((dummy,), targets)
+            for actor in targets:
+                if actor is not dummy and (
                     not actor.enabled
                     or not actor.hp
                     or actor is g.combat.encounter.trainer
@@ -294,4 +306,7 @@ class DragonCombat:
                 if close and g.combat.ai.clear_line(
                     origin, actor.position + Vec3(0, 1, 0)
                 ):
-                    g.combat.damage.damage_enemy(actor, d.stats.claw)
+                    if actor is dummy:
+                        g.quest.emit(event)
+                    else:
+                        g.combat.damage.damage_enemy(actor, d.stats.claw)

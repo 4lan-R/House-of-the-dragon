@@ -6,6 +6,7 @@ from ursina import Entity, Vec3, camera, color, window
 
 from game.core.settings import MAX_ARROWS
 from game.systems.quest import GOLD_PER_QUEST
+from game.systems.tutorial import YARD, checkpoint
 from game.ui.heraldry import (
     CREAM,
     GOLD,
@@ -75,17 +76,17 @@ class QuestUI:
             self.book, 0.256, 0.245, tint=INK, size=1.56, center=True, bold=True
         )
         self.story = lettering(
-            self.book, 0.256, 0.151, tint="#663b2c", size=0.93, center=True
+            self.book, 0.256, 0.185, tint="#663b2c", size=0.93, center=True
         )
         self.tasks = []
-        for i in range(3):
-            y = 0.067 - i * 0.093
+        for i in range(6):
+            y = 0.121 - i * 0.057
             dot = tile(self.book, -0.031, y, -0.01, 0.019, 0.019, "#925837")
             dot.rotation_z = 45
             core = tile(self.book, -0.031, y, -0.02, 0.012, 0.012, "#ead0a0")
             core.rotation_z = 45
-            title = lettering(self.book, 0.003, y, tint=INK, size=0.98, bold=True)
-            hint = lettering(self.book, 0.003, y - 0.035, tint="#633f2e", size=0.86)
+            title = lettering(self.book, 0.003, y, tint=INK, size=0.83, bold=True)
+            hint = lettering(self.book, 0.003, y - 0.024, tint="#633f2e", size=0.71)
             self.tasks.append((dot, core, title, hint))
         self.reward_heading = lettering(
             self.book, -0.032, -0.237, tint=RED, size=0.77, bold=True
@@ -171,49 +172,62 @@ class QuestUI:
             if quest.path
             else "Session only"
         )
-        self.selected = quest.index
+        self.selected = quest.chapter
         self.browse(quest, 0)
         self.book.enabled = True
 
     def browse(self, quest, direction):
         if self.confirming:
             return
-        self.selected = (self.selected + direction) % len(quest.chain)
-        self.selection.y = 0.163 - self.selected * 0.147
-        for i, (title, status) in enumerate(self.rows):
-            entry = quest.chain[i]
-            done = entry["id"] in quest.completed
-            active = not done and i == quest.index
-            title.text = entry["title"]
+        chapters = quest.chapters
+        self.selected = (self.selected + direction) % len(chapters)
+        first = max(0, min(self.selected - 1, len(chapters) - len(self.rows)))
+        self.selection.y = 0.163 - (self.selected - first) * 0.147
+        for i, (title, status) in enumerate(self.rows, first):
+            done = quest.finished or i < quest.chapter
+            active = not done and i == quest.chapter
+            title.text = chapters[i]["title"]
+            title.scale = min(1.03, 0.29 / title.width)
             title.color = color.hex(CREAM if i == self.selected else "#dac2aa")
             status.text = "COMPLETE" if done else "ACTIVE" if active else "LOCKED"
             status.color = color.hex(
                 "#9fcca8" if done else GOLD if active else "#c3a594"
             )
-        entry = quest.chain[self.selected]
-        done = entry["id"] in quest.completed
-        active = not done and self.selected == quest.index
-        number = ("I", "II", "III")[self.selected]
+        entry = chapters[self.selected]
         self.chapter.text = (
-            f"CHAPTER  {number}     /     {self.rows[self.selected][1].text}"
+            f"TUTORIAL     /     CHAPTER {self.selected + 1} OF {len(chapters)}"
         )
         self.heading.text = entry["title"]
+        self.heading.scale = min(1.45, 0.52 / self.heading.width)
         self.story.text = entry["story"]
-        self.story.scale = min(0.93, 0.655 / self.story.width)
-        for i, (dot, core, title, hint) in enumerate(self.tasks):
-            past = done or (active and i < quest.stage)
-            current = active and i == quest.stage
+        self.story.scale = min(0.85, 0.54 / self.story.width)
+        end = (
+            chapters[self.selected + 1]["start"]
+            if self.selected + 1 < len(chapters)
+            else len(quest.current["steps"])
+        )
+        for i, (dot, core, title, hint) in enumerate(self.tasks, entry["start"]):
+            for node in (dot, core, title, hint):
+                node.enabled = i < end
+            if i >= end:
+                continue
+            past = quest.finished or i < quest.stage
+            current = not quest.finished and i == quest.stage
             dot.color = color.hex(RED if current else "#375640" if past else "#9a7754")
             core.color = color.hex(
                 "#e5ae52" if current else "#375640" if past else "#ead0a0"
             )
-            title.text, hint.text = entry["steps"][i]["detail"].splitlines()
+            title.text, hint.text = (
+                quest.detail if current else quest.current["steps"][i]["detail"]
+            ).splitlines()
             title.color = color.hex(RED if current else "#375640" if past else INK)
             if past:
                 hint.text = "Completed"
-        self.reward_heading.text = "REWARD CLAIMED" if done else "QUEST REWARD"
+        self.reward_heading.text = (
+            "DRAGONRIDER  /  REWARD CLAIMED" if quest.finished else "TUTORIAL REWARD"
+        )
         self.reward.text = (
-            f"{GOLD_PER_QUEST} gold coins   +   {entry['quiver']} arrow slots"
+            f"{GOLD_PER_QUEST} gold coins   /   +10 arrow slots   /   Dragonrider"
         )
 
 
@@ -226,21 +240,28 @@ def destination(game):
         x, z = ORIGIN[region]
         return Vec3(pos[0] + x - ox, pos[1] + lift, pos[2] + z - oz)
 
-    if event == "guard" or event.startswith("dialogue:"):
+    if event in YARD:
+        return local(None, YARD[event], 0.8)
+    if event in ("lock", "parry", "guard") or event.startswith("dialogue:"):
         return local(None, game.pit.trainer.position)
-    if event == "arrow:warrior":
-        targets = [t for t in game.practice_targets if t.enabled]
+    if event in ("arrow:target", "targets"):
+        targets = [
+            t
+            for i, t in enumerate(game.practice_targets)
+            if t.enabled and i not in game.quest.progress
+        ]
         if targets:
             return min(
                 (local(None, t.position, 1) for t in targets),
                 key=lambda p: (p - game.player.body.position).length(),
             )
-    if event == "walk:kings_landing":
+    if event in ("road", "walk:kings_landing"):
         if game.level is game.pit and game.player.body.z > forest_trail.NORTH + 2:
             return Vec3(0, 3, forest_trail.NORTH)
         return local(kings_landing, (0, 0, 57))
-    if event == "mount:horse" or (
-        event == "ride:dragon_pit" and not game.player.body.mount
+    if event in ("stable", "mount:horse") or (
+        event in ("horse:walk", "horse:run", "ride:dragon_pit")
+        and not game.player.body.mount
     ):
         horses = game.level.collisions.horses
         if game.level is game.city and horses:
@@ -250,12 +271,15 @@ def destination(game):
             return horse.position + Vec3(0, 1.6, 0)
         x, z, *_ = layout(kings_landing)
         return local(kings_landing, (x, 0, z))
-    if event == "ride:dragon_pit":
+    if event in ("horse:run", "ride:dragon_pit", "horse:off"):
         return local(kings_landing, dragon_pit.SPAWN)
-    if event in ("near:valerion", "mount:valerion", "flight:valerion"):
+    if game.quest.chapter >= 5 and (not game.ride or not game.ride.active):
         if game.ride:
             if not game.ride.active:
                 return local(game.ride.level.district, game.ride.dragon.position, 4)
         else:
             return local(kings_landing, dragon_pit.SPAWN)
+    point = checkpoint(game.quest)
+    if point:
+        return local(kings_landing, point, 0 if event == "rings" else 1.5)
     return None

@@ -169,6 +169,7 @@ class Hud:
             self.quest_panel, -0.163, 0.05, tint=GOLD, size=0.88, bold=True
         )
         self.quest_detail = lettering(self.quest_panel, -0.163, -0.006, size=0.79)
+        self.hint_time = 0
         self.quest_hint = lettering(
             self.quest_panel, -0.163, -0.058, tint=GOLD, size=0.68
         )
@@ -178,10 +179,24 @@ class Hud:
             self.quest.text = quest.title
             self.quest_hint.text = f"[J]  Journal      /      {quest.gold} gold coins"
             for i, crest in enumerate(self.crests):
-                crest.enabled = i == quest.index
+                crest.enabled = i == min(2, quest.chapter // 3)
         if self.quest_detail.text != quest.detail:
+            self.hint_time = 0.6
             self.quest_detail.text = quest.detail
             self.quest_detail.scale = min(0.86, 0.395 / self.quest_detail.width)
+
+    def tutorial_hint(self, game, dt):
+        q = game.quest
+        if self.hint_time:
+            self.hint_time = max(0, self.hint_time - dt)
+            self.quest_detail.x = -0.163 + 0.02 * (self.hint_time / 0.6) ** 2
+        if q.finished:
+            return
+        message = game.tutorial.hint(game)
+        text = f"[J]  Journal    /    {message}"
+        if self.quest_hint.text != text:
+            self.quest_hint.text = text
+            self.quest_hint.scale = min(0.68, 0.395 / self.quest_hint.width)
 
     def location(self, label):
         self.training.enabled = bool(label)

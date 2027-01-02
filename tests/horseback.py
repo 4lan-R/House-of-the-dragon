@@ -21,6 +21,22 @@ def run():
     )
     g = Game()
     p = g.player.body
+    for key in ("1", "2"):
+        assert not g.weapons.equipped and "UNARMED" in g.hud.loadout.text
+        for action in ("h", "x", "z", "z up"):
+            g.input(action)
+        assert not (
+            g.weapons.sword.enabled or g.weapons.shield.enabled or g.weapons.bow.enabled
+        )
+        assert not g.weapons.swing and not g.weapons.arrows
+        g.input(key)
+        assert g.weapons.equipped == key
+        g.input("h")
+        assert not g.weapons.equipped
+        g.input("h")
+        assert g.weapons.equipped == key
+        g.reset()
+    assert not g.weapons.equipped
     health = set()
     builds = set()
     coats = set()
@@ -51,11 +67,19 @@ def run():
             )
             assert p.mount is h, (h.position, w.clearance(h.x, h.z, 0))
             g.tick(Controls(), 0.04)
+            assert g.motions[0].transition
+            for _ in range(14):
+                g.tick(Controls(), 0.04)
+            assert not g.motions[0].transition
             assert p.left_leg.model.getP() == 28
             assert p.right_leg.model.getP() == 28
             g.input("e")
             assert not g.hud.mount_panel.enabled
             assert not p.mount, p.position
+            assert g.motions[0].transition
+            for _ in range(14):
+                g.tick(Controls(), 0.04)
+            assert not g.motions[0].transition
     assert len(health) == 6
     assert len(builds) == 6 and len(coats) == 18
     g.start_city()
@@ -69,7 +93,9 @@ def run():
     g.player.exhausted = True
     g.tick(Controls(forward=1, running=True), 0.04)
     assert p.x < -HANDOFF + 9.9 and g.player.stamina > 0
-    for _ in range(35):
+    g.tick(Controls(forward=1, running=True), 0.04)
+    assert h.gallop > 0.9 and h.model.getY() != 0
+    for _ in range(34):
         g.tick(Controls(forward=1, running=True), 0.04)
     assert g.level.district is ROUTES[0] and p.mount is h
     assert g.player.stamina > 10
@@ -99,8 +125,20 @@ def run():
     row, meter = g.hud.mount_meters[1]
     assert g.ride.active and row.enabled and g.hud.mount_panel.enabled
     assert meter.maximum == d.max_hp and meter.value == d.hp
+    for _ in range(8):
+        g.tick(Controls(), 0.04)
+    assert abs(p.model.getR()) > 10
+    for _ in range(10):
+        g.tick(Controls(), 0.04)
+    assert abs(p.model.getR()) < 0.01
     g.input("e")
     assert not g.hud.mount_panel.enabled
+    for _ in range(8):
+        g.tick(Controls(), 0.04)
+    assert g.motions[0].transition and abs(p.model.getR()) > 10
+    for _ in range(10):
+        g.tick(Controls(), 0.04)
+    assert not g.motions[0].transition and abs(p.model.getR()) < 0.01
     g.input("e")
     g.input("space")
     for _ in range(75):

@@ -14,15 +14,18 @@ def main() -> None:
     parser.add_argument("--check-launch", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--stats", action="store_true", help="Show frame rate")
     args = parser.parse_args()
-    from ursina import Ursina, color, mouse, scene, window
+    from ursina import Ursina, color, scene, window
 
     from game.core.game import Game
+    from game.ui.menu import set_cursor_lock
 
+    offscreen = args.smoke or args.check_launch
     app = Ursina(
         title=GAME_TITLE,
-        borderless=False,
-        size=WINDOW_SIZE,
-        window_type="offscreen" if args.smoke or args.check_launch else "onscreen",
+        fullscreen=not offscreen,
+        borderless=not offscreen,
+        size=WINDOW_SIZE if offscreen else None,
+        window_type="offscreen" if offscreen else "onscreen",
         development_mode=False,
         editor_ui_enabled=False,
     )
@@ -42,7 +45,7 @@ def main() -> None:
             app.graphicsEngine.renderFrame()
             return
         game.start_campaign(Path.home() / ".house-of-dragons" / "quests.json")
-        mouse.locked = True
+        set_cursor_lock(True)
         app.run()
 
 

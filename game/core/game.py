@@ -15,6 +15,7 @@ from game.systems.horseback import reset_horses
 from game.systems.projectiles import clear_arrows
 from game.systems.quest import QuestManager
 from game.systems.riding import Riding
+from game.systems.tutorial import Tutorial
 from game.ui.enemy_health import update_bars
 from game.ui.hud import Hud
 from game.ui.location import update_location
@@ -61,6 +62,7 @@ class Game(Entity):
             item.parent = self.pit.world
         self.hud = Hud(self.audio_mix)
         self.quest_ui = QuestUI()
+        self.tutorial = Tutorial()
         self.minimap = Minimap()
         self.menu = PauseMenu(
             self.start_pit,
@@ -68,6 +70,7 @@ class Game(Entity):
             self.map_position,
             self.start_dragon_pit,
             self.start_region,
+            self.new_campaign,
         )
         self.menu.airborne = lambda: bool(
             self.ride and self.ride.active and self.ride.phase == "air"
@@ -89,12 +92,24 @@ class Game(Entity):
     def start_campaign(self, path):
         if not self.quest.connect(path):
             self.begin_prologue()
-        elif self.quest.current["id"] == "blood_and_fire":
+        else:
+            self.resume_tutorial()
+
+    def resume_tutorial(self):
+        if self.quest.chapter >= 5 or self.quest.event == "horse:off":
             self.start_dragon_pit()
-        elif self.quest.current["id"] == "road_to_the_pit" and self.quest.stage:
+        elif self.quest.chapter == 4 or self.quest.event in (
+            "walk:kings_landing",
+            "stable",
+        ):
             self.start_city()
         else:
             self.start_pit()
+
+    def new_campaign(self):
+        self.menu.waypoint = None
+        self.quest.reset()
+        self.begin_prologue()
 
     def begin_prologue(self):
         from game.core.prologue import Prologue
@@ -233,6 +248,8 @@ class Game(Entity):
         if self.quest.path is None:
             self.quest.reset()
         self.quest.elapsed = 0.0
+        self.tutorial.landed = False
+        self.tutorial.show(self)
         self.quest_ui.marker.enabled = False
         self.quest_ui.banner.enabled = False
         self.hud.capacity = self.weapons.capacity = MAX_ARROWS + self.quest.bonus
@@ -319,8 +336,7 @@ class Game(Entity):
             elif key == "enter" and self.quest_ui.confirming:
                 self.quest_ui.book.enabled = False
                 self.audio_mix.pause_line(False)
-                self.quest.reset()
-                self.begin_prologue()
+                self.new_campaign()
             elif key in ("j", "escape"):
                 self.quest_ui.book.enabled = False
                 self.audio_mix.pause_line(False)
@@ -329,10 +345,43 @@ class Game(Entity):
             self.weapons.guard_held = False
             if self.ride and self.ride.active:
                 self.ride.attacks.stop()
+            self.quest.emit("journal")
             self.quest_ui.open(self.quest)
             self.audio_mix.pause_line(True)
             return
+        if (
+            key == "r"
+            and self.quest.path
+            and not self.quest.finished
+            and not self.menu.page
+            and not self.prologue
+        ):
+            self.resume_tutorial()
+            return
+        if self.menu.page or self.prologue or not self.player.health:
+            handle_input(self, key)
+            return
+        mounted = self.ride and self.ride.active
+        armed = self.weapons.equipped
         handle_input(self, key)
+        if key == "m" and self.menu.page == "maps":
+            self.quest.emit("map")
+        elif mounted:
+            if (
+                key == "e"
+                and not self.ride.active
+                and self.quest.event == "land"
+                and self.tutorial.landed
+            ):
+                self.quest.emit("land")
+        elif key == "o" and self.target is not None:
+            self.quest.emit("lock")
+        elif key == "1" and self.weapons.sword.enabled:
+            self.quest.emit("sword")
+        elif key == "2" and self.weapons.bow.enabled:
+            self.quest.emit("bow")
+        elif key == "h" and armed and not self.weapons.equipped:
+            self.quest.emit("holster")
         if key == "e":
             self.update_mount_health()
 
@@ -394,6 +443,7 @@ class Game(Entity):
         if not self.menu.page:
             self.quest_ui.guide(self)
             self.quest_ui.advance(time.dt)
+            self.hud.tutorial_hint(self, time.dt)
 
     def defeat_player(self, dt):
         body = self.player.body
@@ -424,6 +474,7 @@ class Game(Entity):
     def tick(self, controls: Controls, dt: float) -> None:
         if self.menu.page or self.quest_ui.book.enabled:
             return
+        self.tutorial.show(self)
         self.ridges.follow(self.level, self.player.body)
         elapsed = dt
         dt = min(dt, MAX_DT)
@@ -461,7 +512,13 @@ class Game(Entity):
                     self.ride.active = False
                     self.defeat_player(dt)
                     return
+            landing = self.ride.phase == "landing"
             self.ride.tick(self, controls, dt, elapsed)
+            if landing and self.ride.phase == "perched":
+                self.tutorial.landed = True
+            elif self.ride.phase != "perched":
+                self.tutorial.landed = False
+            self.tutorial.mounted(self, controls)
             if self.ride.active:
                 self.quest.guard(False, dt)
                 self.quest.emit("near:valerion")
@@ -537,10 +594,14 @@ class Game(Entity):
         if self.hud.wave.text != label:
             self.hud.wave.text = label
         self.hud.weapon(self.weapons.equipped, self.weapons.hits, self.weapons.ammo)
+        self.tutorial.on_foot(self, controls, dt)
         self.quest.guard(self.weapons.sword.enabled and self.weapons.guard_held, dt)
         if self.level is self.pit and self.combat.encounter.lesson:
             scene = self.combat.encounter.lesson
-            if self.hud.playback.key == scene:
+            if (
+                self.hud.playback.key == scene
+                or self.quest.event == "dialogue:four_hits"
+            ):
                 self.quest.emit(f"dialogue:{scene}")
         body = self.player.body
         if self.level is self.city:

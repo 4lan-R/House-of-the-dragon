@@ -4,6 +4,7 @@ from math import cos, floor, radians, sin
 
 from ursina import Vec3
 
+from game.entities.character.defeat import ease
 from game.systems.dragon_combat import DragonCombat
 from game.systems.dragon_reactions import turn, update_bounds
 from game.systems.projectiles import clear_arrows
@@ -133,6 +134,7 @@ class Riding:
         self.gliding = False
         self.time = self.speed = self.bank = self.spread = self.warning = 0
         self.start = body.position
+        self.mount_side = 1 if (self.start - d.position).dot(d.right) >= 0 else -1
         self.weapon = g.weapons.equipped
         self.zoom = g.view.zoom
         g.view.aiming = False
@@ -284,12 +286,14 @@ class Riding:
             d.reset_idle()
             d.flying_pose(0, 0, 0, 0)
             update_bounds(d)
+            origin = g.player.body.position
             g.player.body.position = point
             g.player.body.rotation = (0, d.rotation_y, 0)
             g.weapons.equip(self.weapon)
             g.view.aiming = g.weapons.bow.enabled
             g.view.zoom = self.zoom
             g.motions[0].reset()
+            g.motions[0].change_seat(origin, False, dragon=True)
             g.set_target(None)
             update_location(g, point)
             g.view.follow(point, 0)
@@ -432,11 +436,13 @@ class Riding:
         self.attacks.tick(g, self, elapsed if self.attacks.firing else dt)
         body = g.player.body
         seat = d.chest.world_position + d.up.normalized() * 0.16
-        t = min(1, self.time / 0.4)
+        progress = min(1, self.time / 0.65)
+        t = ease(progress)
         body.position = (
             self.start * (1 - t) + seat * t + Vec3(0, 0.45 * sin(t * 3.14159), 0)
         )
         body.rotation = (0, d.rotation_y, self.bank)
+        body.model.setHpr(0, 0, 0)
         for side, arm, leg in (
             (-1, body.left_arm, body.left_leg),
             (1, body.right_arm, body.right_leg),
@@ -444,6 +450,10 @@ class Riding:
             arm.model.setP(48 * t)
             leg.model.setPos(side * 0.31 * t, 0.12 * t, 0.08 * t)
             leg.model.setHpr(0, 30 * t, side * 18 * t)
+        if progress < 1:
+            g.motions[0].swing_leg(
+                progress, self.mount_side, 0, t, sin(progress * 3.14159), True
+            )
         g.view.zoom = 8 + self.spread * 3 + self.speed * 0.095
         flying = self.phase == "air"
         # Show the muzzle beside the rider and linger briefly on the impact.

@@ -57,76 +57,9 @@ def check_patrol(game):
 
 def check_quests(game):
     game.start_pit()
-    game.input("j")
-    assert game.quest_ui.book.enabled
-    assert game.quest_ui.rows[0][1].text == "ACTIVE"
-    game.input("down arrow")
-    assert game.quest_ui.heading.text == "Road to the Pit"
-    assert game.quest_ui.rows[1][1].text == "LOCKED"
-    assert game.quest.index == 0
-    game.input("up arrow")
-    assert game.quest_ui.heading.text == "Battle Lesson"
-    game.input("2")
-    assert game.weapons.equipped != "2"
-    game.input("escape")
-    assert not game.quest_ui.book.enabled
-    game.input("1")
-    game.input("z")
-    for _ in range(12):
-        game.tick(Controls(), 0.04)
-    game.input("z up")
-    assert game.quest.stage == 1
-    game.quest_ui.guide(game)
-    assert game.quest_ui.marker.enabled and game.quest_ui.distance.text
-    game.combat.encounter.finish_lesson("four_hits")
-    game.tick(Controls(), 0.04)
-    assert game.quest.stage == 2
-    game.weapons.strike(game.practice_targets[0])
-    assert game.quest.completed == {"battle_lesson"}
-    assert game.quest_ui.banner.enabled
-    assert "+5 gold coins" in game.quest_ui.prize.text
-    assert game.weapons.ammo == game.weapons.capacity == 12
-    game.quest_ui.advance(4.1)
-    assert not game.quest_ui.banner.enabled
+    from tests.tutorial import check
 
-    game.activate(game.city, walking=True)
-    body = game.player.body
-    body.position = (0, 0, -78)
-    game.tick(Controls(), 0.04)
-    assert game.quest.stage == 0
-    horse = game.level.horses[0]
-    body.position = (horse.x + 1.7, 0, horse.z)
-    game.tick(Controls(), 0.04)
-    assert game.quest.stage == 1
-    game.input("e")
-    game.tick(Controls(), 0.04)
-    assert body.mount is horse and game.quest.stage == 2
-    body.position = (120, 0, 0)
-    game.tick(Controls(), 0.04)
-    assert game.quest.stage == 2
-    body.position = dragon_pit.SPAWN
-    game.tick(Controls(), 0.04)
-    assert game.quest.current["id"] == "blood_and_fire"
-    game.input("e")
-    assert not body.mount
-    dragon = game.ride.dragon
-    game.player.body.position = dragon.position + Vec3(0, 0, 2.5)
-    game.tick(Controls(), 0.04)
-    assert game.quest.stage == 1
-    game.input("e")
-    game.tick(Controls(), 0.04)
-    assert game.ride.active and game.quest.stage == 2
-    dragon.position = (0, 0, -45)
-    game.input("space")
-    for _ in range(100):
-        game.tick(Controls(), 0.04)
-        if game.quest.finished:
-            break
-    assert game.weapons.capacity == game.weapons.ammo == 20
-    assert game.quest.finished and game.ride.phase == "air"
-    assert game.hud.quest_detail.text == game.quest.detail
-    game.quest_ui.guide(game)
-    assert not game.quest_ui.marker.enabled
+    check(game)
     with TemporaryDirectory() as folder:
         path = Path(folder) / "quests.json"
         game.quest.path = path
@@ -139,10 +72,25 @@ def check_quests(game):
         game.input("r")
         assert game.quest.finished and game.weapons.capacity == 20
         game.input("j")
-        assert "15 gold coins" in game.quest_ui.footer.text
+        assert "5 gold coins" in game.quest_ui.footer.text
+        game.input("j")
+        game.input("escape")
+        game.menu.new_game.on_click()
+        assert game.menu.confirm_game.enabled
+        game.input("escape")
+        assert game.menu.settings.enabled and game.quest.finished
+        game.menu.new_game.on_click()
+        game.menu.cancel_game.on_click()
+        assert game.menu.settings.enabled and game.quest.finished
+        game.menu.new_game.on_click()
+        game.menu.start_fresh.on_click()
+        assert game.prologue and not game.menu.page and not game.quest.gold
+        assert game.quest.event == "look" and not game.weapons.equipped
+        game.prologue.finish()
+        game.input("j")
         game.input("n")
         game.input("escape")
-        assert game.quest.finished
+        assert game.quest.event == "look"
         game.input("j")
         game.input("n")
         game.input("enter")
@@ -260,6 +208,7 @@ def run(app, game: Game) -> None:
     assert sum(g.bow is not None for g in game.guards) == 5
     assert sum(g.sword is not None for g in game.guards) == 5
     assert game.trainer.shield is not None and game.trainer.sword is not None
+    game.input("1")
     player.position = (-7.5, 4, 14.6)
     game.input("x")
     for _ in range(20):
@@ -275,6 +224,7 @@ def run(app, game: Game) -> None:
     game.input("e")
     assert game.weapons.ammo == 10
     reset()
+    game.input("1")
     assert game.weapons.shield.enabled
     game.input("z")
     game.input("x")
@@ -292,6 +242,7 @@ def run(app, game: Game) -> None:
     game.input("2")
     assert not game.weapons.shield.enabled and not game.weapons.guarding
     reset()
+    game.input("1")
     player.position = (-3, 0, -11.5)
     game.input("x")
     for _ in range(4):
@@ -304,6 +255,7 @@ def run(app, game: Game) -> None:
     game.input("2")
     assert not any(e.enabled for e in game.weapons.motion.trail)
     reset()
+    game.input("1")
     player.position = (-3, 0, -11.5)
     game.input("x")
     for _ in range(20):
@@ -359,7 +311,7 @@ def run(app, game: Game) -> None:
     assert "0/10" in game.hud.loadout.text
     reset()
     assert game.weapons.ammo == 10
-    assert game.weapons.sword.enabled and game.weapons.hits == 0
+    assert not game.weapons.equipped and game.weapons.hits == 0
     game.player.stamina = 1
     for _ in range(2):
         game.tick(Controls(forward=1, running=True), time.dt)
@@ -1054,6 +1006,7 @@ def run(app, game: Game) -> None:
 
     # Sound cues follow action events and active flames, even across pauses.
     mix = game.audio_mix
+    game.input("1")
     mix.last.clear()
     game.input("z")
     game.combat.damage.hit_hero(player.forward, 10, ranged=True)

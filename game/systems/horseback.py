@@ -75,13 +75,19 @@ def toggle(game, horse=None):
                 )
                 for d in (0.45, 0.9, 1.3, 1.65)
             ):
-                park(body.mount, game.level, body.x, body.z, body.rotation_y, body.y)
+                horse = body.mount
+                origin = body.position + Vec3(0, horse.breed.saddle, 0)
+                park(horse, game.level, body.x, body.z, body.rotation_y, body.y)
                 body.mount = None
                 body.position = target
+                game.motions[0].change_seat(
+                    origin, False, horse.breed.width / 2 - 0.075
+                )
                 return
         return
     if horse is None or not world.walkable(horse.x, horse.z, body.y, ignore=horse):
         return
+    origin = body.position
     world.horses.remove(horse)
     horse.speed = 0
     body.position = (horse.x, horse.y - horse.breed.saddle, horse.z)
@@ -93,6 +99,7 @@ def toggle(game, horse=None):
     horse.position = (0, horse.breed.saddle, 0)
     horse.rotation_y = 0
     game.player.evade_pending = False
+    game.motions[0].change_seat(origin, True, horse.breed.width / 2 - 0.075)
 
 
 class Unseat:

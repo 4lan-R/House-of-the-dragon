@@ -1,36 +1,264 @@
 [
   {
-    "id": "battle_lesson",
-    "quiver": 2,
-    "title": "Battle Lesson",
-    "story": "Daemon awaits in the ring. Prove your skill with steel and bow.",
-    "steps": [
-      {"events": ["guard"], "seconds": 0.25, "detail": "Raise your shield\nEquip sword (1) and hold Z"},
-      {"events": ["dialogue:four_hits", "dialogue:pulled_blow"], "detail": "Finish sparring with Daemon\nStrike with X while his guard is down"},
-      {"events": ["arrow:warrior", "arrow:target"], "detail": "Practice archery\nBow (2) + X on a warrior or red target"}
-    ]
-  },
-  {
-    "id": "road_to_the_pit",
-    "quiver": 3,
-    "title": "Road to the Pit",
-    "story": "A horse in the royal stables will carry you east.",
-    "steps": [
-      {"events": ["walk:kings_landing"], "detail": "Walk to King's Landing\nFollow the road through the city gate"},
-      {"events": ["mount:horse"], "detail": "Find the stable west of the castle\nPress E beside a horse"},
-      {"events": ["ride:dragon_pit"], "detail": "Ride to the Dragon Pit\nTake the east road from the Lower Ward"}
-    ]
-  },
-  {
-    "id": "blood_and_fire",
-    "quiver": 5,
-    "title": "Blood and Fire",
-    "story": "Valerion awaits on the first terrace of the Dragon Pit.",
-    "steps": [
-      {"events": ["near:valerion"], "detail": "Dismount with E and find Valerion\nLook for the teal ring on the map"},
-      {"events": ["mount:valerion"], "detail": "Mount Valerion\nPress E beside him when the pit is calm"},
-      {"events": ["flight:valerion"], "detail": "Take your first flight\nRide into open space and press Space"}
+    "id": "tutorial",
+    "title": "Rise of the Dragonrider",
+    "quiver": 10,
+    "completion": "Tutorial complete\nTitle earned - Dragonrider",
+    "chapters": [
+      {
+        "title": "First Steps",
+        "story": "Learn to move around the training yard.",
+        "start": 0
+      },
+      {
+        "title": "The Warrior's Path",
+        "story": "Meet Daemon in the yard and learn to defend yourself.",
+        "start": 6
+      },
+      {
+        "title": "The Archer",
+        "story": "Practice on the red targets around the yard.",
+        "start": 12
+      },
+      {
+        "title": "The King's Road",
+        "story": "Leave the island and follow the road to the city.",
+        "start": 17
+      },
+      {
+        "title": "Master of the Saddle",
+        "story": "Take the eastern road to the Dragon Pit.",
+        "start": 21
+      },
+      {
+        "title": "Blood and Fire",
+        "story": "Meet Valerion and practice on the straw dummies.",
+        "start": 26
+      },
+      {
+        "title": "First Flight",
+        "story": "Fly the course and return safely to the ground.",
+        "start": 31
+      }
     ],
-    "completion": "First flight complete\nYou and Valerion rule the skies"
+    "steps": [
+      {
+        "events": [
+          "look"
+        ],
+        "detail": "Look around\nMove the mouse"
+      },
+      {
+        "events": [
+          "walk"
+        ],
+        "detail": "Walk to the gold marker\nMove with W A S D"
+      },
+      {
+        "events": [
+          "sprint"
+        ],
+        "detail": "Sprint to the next marker\nHold Shift + W"
+      },
+      {
+        "events": [
+          "jump"
+        ],
+        "detail": "Jump over the timber\nRun toward the marker and press Space"
+      },
+      {
+        "events": [
+          "dodge"
+        ],
+        "detail": "Dodge to one side\nMove and tap C"
+      },
+      {
+        "events": [
+          "journal"
+        ],
+        "detail": "Read your orders\nPress J to open the journal"
+      },
+      {
+        "events": [
+          "sword"
+        ],
+        "detail": "Draw your sword\nPress 1 for sword and shield"
+      },
+      {
+        "events": [
+          "guard"
+        ],
+        "detail": "Raise your shield\nHold Z with sword equipped",
+        "seconds": 0.25
+      },
+      {
+        "events": [
+          "slash"
+        ],
+        "detail": "Practice three cuts\nPress X three times with your sword",
+        "count": 3
+      },
+      {
+        "events": [
+          "lock"
+        ],
+        "detail": "Lock onto Daemon\nStrike him with X, then press O"
+      },
+      {
+        "events": [
+          "parry"
+        ],
+        "detail": "Parry a strike\nEquip 1, tap Z just before impact"
+      },
+      {
+        "events": [
+          "dialogue:four_hits",
+          "dialogue:pulled_blow"
+        ],
+        "detail": "Finish sparring with Daemon\nStrike with X when his guard drops"
+      },
+      {
+        "events": [
+          "bow"
+        ],
+        "detail": "Equip the bow\nPress 2"
+      },
+      {
+        "events": [
+          "arrow:target"
+        ],
+        "detail": "Hit a red target\nAim with the mouse and press X"
+      },
+      {
+        "events": [
+          "targets"
+        ],
+        "detail": "Hit three different targets\nFollow the marker and shoot with X",
+        "count": 3
+      },
+      {
+        "events": [
+          "refill"
+        ],
+        "detail": "Refill your quiver\nPress E in the training yard"
+      },
+      {
+        "events": [
+          "holster"
+        ],
+        "detail": "Holster your weapon\nPress H with a weapon drawn"
+      },
+      {
+        "events": [
+          "map"
+        ],
+        "detail": "Study the world map\nPress M to open the map"
+      },
+      {
+        "events": [
+          "road"
+        ],
+        "detail": "Reach the city on foot\nFollow the road to King's Landing"
+      },
+      {
+        "events": [
+          "walk:kings_landing"
+        ],
+        "detail": "Enter the city gate\nWalk inside the city walls"
+      },
+      {
+        "events": [
+          "stable"
+        ],
+        "detail": "Find the royal stables\nWalk to the horses west of the castle"
+      },
+      {
+        "events": [
+          "mount:horse"
+        ],
+        "detail": "Mount a horse\nPress E beside a horse"
+      },
+      {
+        "events": [
+          "horse:walk"
+        ],
+        "detail": "Ride through two markers\nWalk with W and steer with the mouse",
+        "count": 2
+      },
+      {
+        "events": [
+          "horse:run"
+        ],
+        "detail": "Gallop along the road\nHold Shift + W for two seconds",
+        "seconds": 2
+      },
+      {
+        "events": [
+          "ride:dragon_pit"
+        ],
+        "detail": "Ride to the Dragon Pit\nFollow the east road"
+      },
+      {
+        "events": [
+          "horse:off"
+        ],
+        "detail": "Dismount at the pit\nStop and press E"
+      },
+      {
+        "events": [
+          "near:valerion"
+        ],
+        "detail": "Find Valerion\nApproach the marked dragon on foot"
+      },
+      {
+        "events": [
+          "mount:valerion"
+        ],
+        "detail": "Mount Valerion\nPress E beside him when calm"
+      },
+      {
+        "events": [
+          "dragon:walk"
+        ],
+        "detail": "Walk into open space\nUse W and steer toward the marker"
+      },
+      {
+        "events": [
+          "dragon:claw"
+        ],
+        "detail": "Claw the straw dummy\nFace it at close range and tap Z"
+      },
+      {
+        "events": [
+          "dragon:fire"
+        ],
+        "detail": "Burn the second dummy\nAim with the mouse and hold X"
+      },
+      {
+        "events": [
+          "flight:valerion"
+        ],
+        "detail": "Take flight\nPress Space in open ground"
+      },
+      {
+        "events": [
+          "rings"
+        ],
+        "detail": "Fly through three rings\nW to fly, Space up, Ctrl down",
+        "count": 5
+      },
+      {
+        "events": [
+          "talons"
+        ],
+        "detail": "Strike the dummy from above\nDescend with Ctrl, hover low and tap Z"
+      },
+      {
+        "events": [
+          "land"
+        ],
+        "detail": "Land and dismount\nPress F over flat ground, then E"
+      }
+    ]
   }
 ]
